@@ -1,0 +1,59 @@
+# ── Environment ───────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# ── Ruby / Rails ──────────────────────────────────────────────
+api/.bundle/
+api/vendor/bundle/
+api/tmp/
+api/log/
+api/storage/
+api/public/system/
+api/public/uploads/
+api/db/*.sqlite3
+api/db/*.sqlite3-*
+api/db/*.sqlite3-wal
+api/config/master.key
+api/config/credentials/*.key
+api/.byebug_history
+api/*.rbc
+
+# ── Node / Vue / Vite ─────────────────────────────────────────
+web/node_modules/
+web/dist/
+web/.vite/
+web/vite.config.js.timestamp-*
+web/vite.config.ts.timestamp-*
+*.local
+
+# ── Vercel ────────────────────────────────────────────────────
+.vercel/
+
+# ── Credentials & secrets ─────────────────────────────────────
+credentials/
+**/credentials/
+**/*.pem
+**/*.key
+**/service-account.json
+**/*-account.json
+
+# ── OS ────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~

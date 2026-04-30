@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgetMeNot Reels</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>ForgetMeNot Reels</h1>
+    <p class="subtitle">Save YouTube playlists with transcripts to Google Sheets</p>
+  </header>
+
+  <main>
+    <section class="import-section">
+      <form id="playlist-form">
+        <input
+          type="text"
+          id="playlist-url"
+          placeholder="Paste YouTube playlist URL..."
+          autocomplete="off"
+          required
+        />
+        <button type="submit" id="submit-btn">Save Playlist</button>
+      </form>
+      <p id="status-msg" class="status-msg hidden"></p>
+    </section>
+
+    <section class="feed-section">
+      <div id="feed" class="feed"></div>
+      <p id="empty-msg" class="empty-msg hidden">No videos saved yet. Paste a playlist URL above.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
