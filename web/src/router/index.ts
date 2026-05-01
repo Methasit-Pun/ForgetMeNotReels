@@ -4,17 +4,19 @@ import { supabase } from '@/lib/supabase'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/login', component: () => import('@/views/LoginView.vue') },
-    { path: '/clips', component: () => import('@/views/ClipsView.vue'), meta: { requiresAuth: true } },
+    { path: '/',          component: () => import('@/views/LandingView.vue') },
+    { path: '/clips',     component: () => import('@/views/ClipsView.vue'),       meta: { requiresAuth: true } },
     { path: '/clips/:id', component: () => import('@/views/ClipDetailView.vue'), meta: { requiresAuth: true } },
-    { path: '/', redirect: '/clips' }
+    { path: '/auth/callback', component: () => import('@/views/AuthCallbackView.vue') },
+    { path: '/login',     redirect: '/' },
+    { path: '/:pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue') },
   ]
 })
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
   const { data } = await supabase.auth.getSession()
-  if (!data.session) return '/login'
+  if (!data.session) return '/'
   return true
 })
 

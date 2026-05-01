@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; font-family: system-ui, sans-serif; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .row { display: flex; gap: 6px; }
+  .swatch { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
+  .chip { height: 40px; border-radius: 5px; width: 100%; }
+  .name { font-size: 10px; color: #6b6375; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .val  { font-size: 9px; color: #bbb; font-family: ui-monospace, monospace; }
+  .section { display: flex; flex-direction: column; gap: 6px; }
+  .section-label { font-size: 9px; color: #ccc; text-transform: uppercase; letter-spacing: 0.1em; }
+  hr { border: none; border-top: 1px solid #f0f0f0; }
+</style>
+</head>
+<body>
+
+  <div class="section">
+    <div class="section-label">Surface</div>
+    <div class="row">
+      <div class="swatch"><div class="chip" style="background:#fff;border:1px solid #e5e4e7"></div><div class="name">bg</div><div class="val">#ffffff</div></div>
+      <div class="swatch"><div class="chip" style="background:#f4f3ec"></div><div class="name">code-bg</div><div class="val">#f4f3ec</div></div>
+      <div class="swatch"><div class="chip" style="background:#e5e4e7"></div><div class="name">border</div><div class="val">#e5e4e7</div></div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="section-label">Text</div>
+    <div class="row">
+      <div class="swatch"><div class="chip" style="background:#08060d"></div><div class="name">heading</div><div class="val">#08060d</div></div>
+      <div class="swatch"><div class="chip" style="background:#6b6375"></div><div class="name">body</div><div class="val">#6b6375</div></div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="section-label">Brand purple</div>
+    <div class="row">
+      <div class="swatch"><div class="chip" style="background:#aa3bff"></div><div class="name">accent</div><div class="val">#aa3bff</div></div>
+      <div class="swatch"><div class="chip" style="background:#863bff"></div><div class="name">logo</div><div class="val">#863bff</div></div>
+      <div class="swatch"><div class="chip" style="background:rgba(170,59,255,0.1);border:1px solid #e5e4e7"></div><div class="name">accent-bg</div><div class="val">10% alpha</div></div>
+    </div>
+  </div>
+
+  <hr>
+
+  <div class="section">
+    <div class="section-label">Dark mode</div>
+    <div class="row">
+      <div class="swatch"><div class="chip" style="background:#16171d"></div><div class="name">bg</div><div class="val">#16171d</div></div>
+      <div class="swatch"><div class="chip" style="background:#1f2028"></div><div class="name">code</div><div class="val">#1f2028</div></div>
+      <div class="swatch"><div class="chip" style="background:#c084fc"></div><div class="name">accent</div><div class="val">#c084fc</div></div>
+    </div>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #141414; font-family: system-ui, 'Helvetica Neue', sans-serif; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+  .lbl { font-size: 10px; color: #555; font-family: ui-monospace, monospace; margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .section { display: flex; flex-direction: column; }
+
+  /* ── Platform badges: sharp corners, bold, full-bleed colour ── */
+  .pb {
+    padding: 3px 9px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .pb-yt { background: #e50914; color: #fff; }
+  .pb-ig { background: #c13584; color: #fff; }
+  .pb-fb { background: #1877f2; color: #fff; }
+  .pb-ot { background: #333;    color: #aaa; }
+
+  /* ── Content rating style badge (Netflix-style outline) ── */
+  .rating {
+    padding: 2px 7px;
+    border: 1.5px solid rgba(255,255,255,0.35);
+    color: rgba(255,255,255,0.65);
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 2px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Tags: minimal, semi-transparent ── */
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.1);
+    color: #e5e5e5;
+    font-size: 12px;
+    font-weight: 500;
+    backdrop-filter: blur(4px);
+  }
+  .tag-x {
+    background: none; border: none; color: rgba(255,255,255,0.4);
+    cursor: pointer; padding: 0; font-size: 14px; line-height: 1;
+  }
+  .tag-x:hover { color: #fff; }
+
+  /* ── Filter chips: Netflix "genre" pill style ── */
+  .chip {
+    padding: 5px 14px;
+    border-radius: 2px;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; border: none;
+    transition: background 0.12s, color 0.12s;
+  }
+  .chip-off { background: rgba(255,255,255,0.1); color: #e5e5e5; }
+  .chip-off:hover { background: rgba(255,255,255,0.18); }
+  .chip-on  { background: #e50914; color: #fff; }
+
+  /* ── New badge / Coming Soon ── */
+  .badge-new {
+    padding: 2px 8px; border-radius: 2px;
+    background: #54b9c5; color: #000;
+    font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .badge-soon {
+    padding: 2px 8px; border-radius: 2px;
+    background: #f5c518; color: #000;
+    font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+</style>
+</head>
+<body>
+
+  <div class="section">
+    <div class="lbl">Platform badges</div>
+    <div class="row">
+      <span class="pb pb-yt">YouTube</span>
+      <span class="pb pb-ig">Instagram</span>
+      <span class="pb pb-fb">Facebook</span>
+      <span class="pb pb-ot">Other</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="lbl">Rating / outline badge</div>
+    <div class="row">
+      <span class="rating">HD</span>
+      <span class="rating">AI Summary</span>
+      <span class="rating">Private</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="lbl">Tag badges</div>
+    <div class="row">
+      <span class="tag">productivity</span>
+      <span class="tag">focus</span>
+      <span class="tag">morning-routine <button class="tag-x">×</button></span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="lbl">Filter chips</div>
+    <div class="row">
+      <button class="chip chip-off">design</button>
+      <button class="chip chip-on">focus</button>
+      <button class="chip chip-off">productivity</button>
+      <button class="chip chip-off">engineering</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="lbl">Status badges</div>
+    <div class="row">
+      <span class="badge-new">New</span>
+      <span class="badge-soon">Coming Soon</span>
+    </div>
+  </div>
+
+</body>
+</html>

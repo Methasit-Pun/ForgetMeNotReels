@@ -14,9 +14,10 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error.response?.status === 401) {
-      window.location.href = '/login'
+      const { data } = await supabase.auth.getSession()
+      if (!data.session) window.location.href = '/'
     }
     return Promise.reject(error)
   }

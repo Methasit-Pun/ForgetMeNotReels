@@ -1,9 +1,10 @@
 <template>
   <form @submit.prevent="handleSubmit" class="import-form">
+    <label class="form-label">Paste links</label>
     <textarea
       v-model="rawUrls"
-      placeholder="Paste video links here, one per line (YouTube, Instagram, Facebook)..."
-      rows="6"
+      placeholder="https://youtube.com/watch?v=…&#10;https://instagram.com/reel/…&#10;One link per line — YouTube, Instagram, Facebook"
+      rows="5"
       class="url-input"
     />
     <button type="submit" :disabled="loading || !rawUrls.trim()" class="submit-btn">
@@ -41,8 +42,34 @@ async function handleSubmit() {
 
 <style scoped>
 .import-form { display: flex; flex-direction: column; gap: 12px; }
-.url-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 12px; font-size: 14px; resize: vertical; }
-.submit-btn { background: #ff4444; color: #fff; border: none; border-radius: 6px; padding: 10px 24px; font-size: 14px; cursor: pointer; align-self: flex-start; }
+.form-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
+.url-input {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  color: #eee;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  line-height: 1.5;
+  transition: border-color 0.15s;
+}
+.url-input:focus { outline: none; border-color: #555; }
+.url-input::placeholder { color: #555; }
+.submit-btn {
+  background: #ff4444;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-start;
+  transition: background 0.15s;
+}
+.submit-btn:hover:not(:disabled) { background: #e03333; }
 .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .result-summary { font-size: 13px; color: #aaa; }
 .saved-count { color: #4caf50; margin-right: 12px; }

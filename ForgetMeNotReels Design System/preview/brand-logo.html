@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d;
+    font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+    padding: 24px 20px;
+    display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .lbl  { font-size: 10px; color: #444; letter-spacing: 0.06em; text-transform: uppercase; }
+
+  .wordmark { font-size: 19px; font-weight: 700; letter-spacing: -0.5px; line-height: 1; }
+  .forget   { color: #863bff; }
+  .rest     { color: #eeeeee; }
+</style>
+</head>
+<body>
+
+  <!-- Icon: film reel ring + question mark centre -->
+  <div class="wrap">
+    <div class="lbl">icon · dark</div>
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer reel ring -->
+      <circle cx="26" cy="26" r="23" stroke="#863bff" stroke-width="2.5" fill="none"/>
+      <!-- 6 sprocket holes evenly around -->
+      <circle cx="26"   cy="5"    r="3" fill="#863bff"/>
+      <circle cx="26"   cy="47"   r="3" fill="#863bff"/>
+      <circle cx="5"    cy="26"   r="3" fill="#863bff"/>
+      <circle cx="47"   cy="26"   r="3" fill="#863bff"/>
+      <circle cx="9.4"  cy="9.4"  r="3" fill="#863bff"/>
+      <circle cx="42.6" cy="42.6" r="3" fill="#863bff"/>
+      <!-- Inner hub circle -->
+      <circle cx="26" cy="26" r="10" stroke="#863bff" stroke-width="2" fill="none"/>
+      <!-- Question mark inside hub -->
+      <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2"
+            stroke="#e50914" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <circle cx="25.7" cy="31.8" r="1.4" fill="#e50914"/>
+    </svg>
+  </div>
+
+  <!-- Icon: filled variant -->
+  <div class="wrap">
+    <div class="lbl">icon · filled</div>
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="26" cy="26" r="25" fill="#863bff"/>
+      <!-- Sprocket holes as cutouts (white) -->
+      <circle cx="26"   cy="5"    r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <circle cx="26"   cy="47"   r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <circle cx="5"    cy="26"   r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <circle cx="47"   cy="26"   r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <circle cx="9.4"  cy="9.4"  r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <circle cx="42.6" cy="42.6" r="3.2" fill="rgba(0,0,0,0.35)"/>
+      <!-- Inner hub -->
+      <circle cx="26" cy="26" r="11" fill="rgba(0,0,0,0.3)"/>
+      <!-- Question mark -->
+      <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2"
+            stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <circle cx="25.7" cy="31.8" r="1.4" fill="white"/>
+    </svg>
+  </div>
+
+  <!-- Sizes -->
+  <div class="wrap">
+    <div class="lbl">sizes</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <svg width="36" height="36" viewBox="0 0 52 52" fill="none">
+        <circle cx="26" cy="26" r="25" fill="#863bff"/>
+        <circle cx="26" cy="5" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="47" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="5" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="47" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="9.4" cy="9.4" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="42.6" cy="42.6" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="26" r="11" fill="rgba(0,0,0,0.3)"/>
+        <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="25.7" cy="31.8" r="1.4" fill="white"/>
+      </svg>
+      <svg width="22" height="22" viewBox="0 0 52 52" fill="none">
+        <circle cx="26" cy="26" r="25" fill="#863bff"/>
+        <circle cx="26" cy="5" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="47" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="5" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="47" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="9.4" cy="9.4" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="42.6" cy="42.6" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="26" r="11" fill="rgba(0,0,0,0.3)"/>
+        <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="25.7" cy="31.8" r="1.4" fill="white"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Wordmark -->
+  <div class="wrap">
+    <div class="lbl">wordmark · dark</div>
+    <div class="wordmark">
+      <span class="forget">Forget</span><span class="rest">MeNotReels</span>
+    </div>
+  </div>
+
+  <!-- Lockup dark -->
+  <div class="wrap">
+    <div class="lbl">lockup · dark</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="30" height="30" viewBox="0 0 52 52" fill="none">
+        <circle cx="26" cy="26" r="25" fill="#863bff"/>
+        <circle cx="26" cy="5" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="47" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="5" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="47" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="9.4" cy="9.4" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="42.6" cy="42.6" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="26" r="11" fill="rgba(0,0,0,0.3)"/>
+        <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="25.7" cy="31.8" r="1.4" fill="white"/>
+      </svg>
+      <div class="wordmark" style="font-size:16px">
+        <span class="forget">Forget</span><span class="rest">MeNotReels</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lockup light -->
+  <div class="wrap" style="background:#fff;padding:12px 14px;border-radius:10px">
+    <div class="lbl" style="color:#bbb">lockup · light</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="30" height="30" viewBox="0 0 52 52" fill="none">
+        <circle cx="26" cy="26" r="25" fill="#863bff"/>
+        <circle cx="26" cy="5" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="47" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="5" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="47" cy="26" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="9.4" cy="9.4" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="42.6" cy="42.6" r="3.2" fill="rgba(0,0,0,0.35)"/>
+        <circle cx="26" cy="26" r="11" fill="rgba(0,0,0,0.3)"/>
+        <path d="M22.8 22.2C22.8 20.3 24.2 18.8 26 18.8C27.8 18.8 29.2 20.3 29.2 22.2C29.2 23.7 28.2 25 26.7 25.5C26.1 25.7 25.7 26.3 25.7 27V28.2" stroke="white" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        <circle cx="25.7" cy="31.8" r="1.4" fill="white"/>
+      </svg>
+      <div class="wordmark" style="font-size:16px">
+        <span class="forget">Forget</span><span style="color:#08060d">MeNotReels</span>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

@@ -5,7 +5,7 @@ import api from '@/lib/axios'
 export interface Clip {
   id: string
   url: string
-  platform: 'youtube' | 'instagram' | 'facebook' | 'other'
+  platform: 'youtube' | 'tiktok' | 'instagram' | 'facebook' | 'other'
   title: string | null
   thumbnail_url: string | null
   lesson: string | null
@@ -25,11 +25,25 @@ export const useClipStore = defineStore('clips', () => {
   const clips = ref<Clip[]>([])
   const loading = ref(false)
 
-  async function fetchClips(filters: Record<string, string> = {}) {
+  async function fetchClips(filters: Record<string, string | string[]> = {}) {
     loading.value = true
     const { data } = await api.get<Clip[]>('/api/v1/clips', { params: filters })
     clips.value = data
     loading.value = false
+  }
+
+  async function fetchClip(id: string): Promise<Clip | null> {
+    const existing = clips.value.find((c) => c.id === id)
+    if (existing) return existing
+    try {
+      const { data } = await api.get<Clip>(`/api/v1/clips/${id}`)
+      const idx = clips.value.findIndex((c) => c.id === id)
+      if (idx === -1) clips.value.push(data)
+      else clips.value[idx] = data
+      return data
+    } catch {
+      return null
+    }
   }
 
   async function bulkSave(urls: string[]): Promise<BulkResult> {
@@ -50,5 +64,5 @@ export const useClipStore = defineStore('clips', () => {
     clips.value = clips.value.filter((c) => c.id !== id)
   }
 
-  return { clips, loading, fetchClips, bulkSave, updateClip, deleteClip }
+  return { clips, loading, fetchClips, fetchClip, bulkSave, updateClip, deleteClip }
 })

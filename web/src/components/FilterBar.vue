@@ -1,56 +1,145 @@
 <template>
   <div class="filter-bar">
-    <input type="search" v-model="q" placeholder="Search clips..." class="search-input" @input="emit('filter', current)" />
-    <select v-model="platform" class="platform-filter" @change="emit('filter', current)">
-      <option value="">All platforms</option>
-      <option value="youtube">YouTube</option>
-      <option value="instagram">Instagram</option>
-      <option value="facebook">Facebook</option>
-      <option value="other">Other</option>
-    </select>
-    <div class="tag-filters">
+    <div class="filter-row">
+      <input
+        type="search"
+        v-model="q"
+        placeholder="Search clips..."
+        class="search-input"
+        @input="pushFilters"
+      />
+      <select v-model="platform" class="platform-filter" @change="pushFilters">
+        <option value="">All platforms</option>
+        <option value="youtube">YouTube</option>
+        <option value="tiktok">TikTok</option>
+        <option value="instagram">Instagram</option>
+        <option value="facebook">Facebook</option>
+        <option value="other">Other</option>
+      </select>
+      <button v-if="hasFilters" @click="clearAll" class="clear-btn" title="Clear all filters">
+        Clear filters
+      </button>
+    </div>
+    <div v-if="tags.length" class="tag-filters">
+      <span class="tag-label">Tags:</span>
       <button
         v-for="tag in tags"
         :key="tag.id"
         @click="toggleTag(tag.name)"
-        :class="['tag-btn', { active: selectedTag === tag.name }]"
+        :class="['tag-btn', { active: selectedTags.includes(tag.name) }]"
       >
         {{ tag.name }}
+        <span v-if="selectedTags.includes(tag.name)" class="tag-x">×</span>
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import type { Tag } from '@/stores/tags'
 
 defineProps<{ tags: Tag[] }>()
-const emit = defineEmits<{ filter: [params: Record<string, string>] }>()
 
-const q = ref('')
-const platform = ref('')
-const selectedTag = ref('')
+const router = useRouter()
+const route = useRoute()
 
-const current = computed(() => {
-  const p: Record<string, string> = {}
-  if (q.value)           p.q = q.value
-  if (platform.value)    p.platform = platform.value
-  if (selectedTag.value) p.tag = selectedTag.value
-  return p
+function queryTags(query: typeof route.query): string[] {
+  const t = query.tag
+  return t ? (Array.isArray(t) ? (t as string[]) : [t as string]) : []
+}
+
+const q = ref((route.query.q as string) || '')
+const platform = ref((route.query.platform as string) || '')
+const selectedTags = ref<string[]>(queryTags(route.query))
+
+watch(() => route.query, (query) => {
+  q.value = (query.q as string) || ''
+  platform.value = (query.platform as string) || ''
+  selectedTags.value = queryTags(query)
 })
 
+const hasFilters = computed(() => !!q.value || !!platform.value || selectedTags.value.length > 0)
+
+function pushFilters() {
+  const query: Record<string, string | string[]> = {}
+  if (q.value)                 query.q = q.value
+  if (platform.value)          query.platform = platform.value
+  if (selectedTags.value.length) {
+    query.tag = selectedTags.value.length === 1 ? selectedTags.value[0] : selectedTags.value
+  }
+  router.push({ query })
+}
+
 function toggleTag(name: string) {
-  selectedTag.value = selectedTag.value === name ? '' : name
-  emit('filter', current.value)
+  selectedTags.value = selectedTags.value.includes(name)
+    ? selectedTags.value.filter((t) => t !== name)
+    : [...selectedTags.value, name]
+  pushFilters()
+}
+
+function clearAll() {
+  q.value = ''
+  platform.value = ''
+  selectedTags.value = []
+  router.push({ query: {} })
 }
 </script>
 
 <style scoped>
-.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.search-input, .platform-filter { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.filter-bar { display: flex; flex-direction: column; gap: 10px; }
+
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.search-input, .platform-filter {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  color: #eee;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.search-input:focus, .platform-filter:focus { outline: none; border-color: #555; }
+.search-input::placeholder { color: #555; }
 .search-input { flex: 1; min-width: 200px; }
-.tag-filters { display: flex; flex-wrap: wrap; gap: 4px; }
-.tag-btn { background: #2a2a2a; border: 1px solid #333; color: #ccc; border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
-.tag-btn.active { background: #ff4444; border-color: #ff4444; color: #fff; }
+.platform-filter option { background: #1a1a1a; }
+
+.clear-btn {
+  background: none;
+  border: 1px solid #444;
+  color: #888;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.clear-btn:hover { border-color: #ff4444; color: #ff4444; }
+
+.tag-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag-label { font-size: 12px; color: #555; margin-right: 2px; }
+
+.tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #252525;
+  border: 1px solid #333;
+  color: #aaa;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+.tag-btn:hover { border-color: #555; color: #ccc; background: #2e2e2e; }
+.tag-btn.active { background: rgba(255,68,68,0.15); border-color: #ff4444; color: #ff6666; }
+
+.tag-x { font-size: 14px; line-height: 1; color: #ff4444; }
 </style>

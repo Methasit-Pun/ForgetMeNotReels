@@ -1,0 +1,231 @@
+/**
+ * ForgetMeNotReels — Design Tokens
+ * Source: web/src/style.css + component scoped styles
+ * Font: system-ui stack (no custom fonts; nearest match: Inter from Google Fonts)
+ */
+
+/* ─────────────────────────────────────────────
+   BASE TOKENS — App (dark surface)
+───────────────────────────────────────────── */
+:root {
+  /* Backgrounds */
+  --app-bg:           #0d0d0d;
+  --app-surface:      #1a1a1a;
+  --app-surface-2:    #2a2a2a;
+
+  /* Foregrounds */
+  --app-fg:           #eeeeee;
+  --app-fg-muted:     #999999;
+  --app-fg-faint:     #666666;
+  --app-fg-dimmer:    #888888;
+
+  /* Borders */
+  --app-border:       #222222;
+  --app-border-2:     #333333;
+  --app-border-3:     #555555;
+
+  /* Brand accent (CTA / destructive / active) */
+  --app-accent:       #ff4444;
+  --app-accent-hover: #e03333;
+
+  /* Success / Error */
+  --app-success:      #4caf50;
+  --app-error:        #ff4444;
+
+  /* ─── Landing (light surface) ─── */
+  --land-bg:          #ffffff;
+  --land-fg:          #6b6375;
+  --land-fg-h:        #08060d;
+  --land-border:      #e5e4e7;
+  --land-code-bg:     #f4f3ec;
+  --land-social-bg:   rgba(244, 243, 236, 0.5);
+  --land-shadow:      rgba(0,0,0,0.1) 0 10px 15px -3px,
+                      rgba(0,0,0,0.05) 0 4px 6px -2px;
+
+  /* Brand accent (landing / logo / icon strokes) */
+  --brand-purple:     #aa3bff;
+  --brand-purple-deep:#863bff;
+  --brand-purple-dark:#7e14ff;
+  --brand-accent-bg:  rgba(170, 59, 255, 0.10);
+  --brand-accent-border: rgba(170, 59, 255, 0.50);
+
+  /* Landing dark mode overrides */
+  --land-dark-bg:     #16171d;
+  --land-dark-fg:     #9ca3af;
+  --land-dark-fg-h:   #f3f4f6;
+  --land-dark-border: #2e303a;
+  --land-dark-code-bg:#1f2028;
+  --land-dark-accent: #c084fc;
+
+  /* Platform colours */
+  --platform-youtube:   #ff0000;
+  --platform-instagram: #c13584;
+  --platform-facebook:  #1877f2;
+  --platform-other:     #444444;
+  --platform-other-fg:  #cccccc;
+
+  /* ─── Typography ─── */
+  --font-sans:    system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:    ui-monospace, Consolas, monospace;
+
+  /* Scale — Landing */
+  --text-h1:     56px;
+  --text-h2:     24px;
+  --text-base:   18px;
+  --text-code:   15px;
+  --text-counter:16px;
+
+  /* Scale — App */
+  --text-app-brand:  18px;
+  --text-app-title:  14px;
+  --text-app-body:   14px;
+  --text-app-small:  13px;
+  --text-app-label:  12px;
+  --text-app-micro:  11px;
+
+  /* Leading */
+  --leading-base:  145%;
+  --leading-h2:    118%;
+  --leading-tight: 1.2;
+
+  /* Tracking */
+  --tracking-base:   0.18px;
+  --tracking-h1:    -1.68px;
+  --tracking-h2:    -0.24px;
+  --tracking-label:  0.05em;
+
+  /* Weight */
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-semibold:600;
+  --weight-bold:    700;
+
+  /* ─── Spacing (4px base unit) ─── */
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ─── Radii ─── */
+  --radius-sm:   4px;
+  --radius-md:   6px;
+  --radius-lg:   8px;
+  --radius-pill: 999px;
+
+  /* ─── Elevation (app — bg contrast only) ─── */
+  --elevation-0: var(--app-bg);        /* #0d0d0d */
+  --elevation-1: var(--app-surface);   /* #1a1a1a */
+  --elevation-2: var(--app-surface-2); /* #2a2a2a */
+
+  /* ─── Transitions ─── */
+  --transition-fast: 0.15s ease;
+  --transition-std:  0.3s ease;
+}
+
+/* ─────────────────────────────────────────────
+   SEMANTIC TOKENS — mapped to roles
+───────────────────────────────────────────── */
+:root {
+  /* Page */
+  --bg:         var(--app-bg);
+  --surface:    var(--app-surface);
+  --surface-2:  var(--app-surface-2);
+  --fg:         var(--app-fg);
+  --fg-muted:   var(--app-fg-muted);
+  --fg-faint:   var(--app-fg-faint);
+  --border:     var(--app-border-2);
+
+  /* Actions */
+  --cta-bg:     var(--app-accent);
+  --cta-fg:     #ffffff;
+  --cta-hover:  var(--app-accent-hover);
+
+  /* Inputs */
+  --input-bg:   var(--app-surface);
+  --input-fg:   var(--app-fg);
+  --input-border: var(--app-border-2);
+  --input-radius: var(--radius-md);
+
+  /* Cards */
+  --card-bg:    var(--app-surface);
+  --card-radius:var(--radius-lg);
+
+  /* Tags */
+  --tag-bg:     var(--app-surface-2);
+  --tag-fg:     #cccccc;
+  --tag-active-bg: var(--app-accent);
+  --tag-active-fg: #ffffff;
+
+  /* Typography roles */
+  --h1: var(--font-heading);
+  --h2: var(--font-heading);
+  --p:  var(--font-sans);
+  --code: var(--font-mono);
+}
+
+/* ─────────────────────────────────────────────
+   UTILITY CLASSES (optional, for UI kit)
+───────────────────────────────────────────── */
+.text-accent  { color: var(--app-accent); }
+.text-brand   { color: var(--brand-purple); }
+.text-muted   { color: var(--app-fg-muted); }
+.text-faint   { color: var(--app-fg-faint); }
+.bg-surface   { background: var(--app-surface); }
+.bg-surface-2 { background: var(--app-surface-2); }
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-size: var(--text-app-label);
+  font-family: var(--font-sans);
+}
+
+.platform-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.platform-youtube   { background: var(--platform-youtube);   color: #fff; }
+.platform-instagram { background: var(--platform-instagram); color: #fff; }
+.platform-facebook  { background: var(--platform-facebook);  color: #fff; }
+.platform-other     { background: var(--platform-other);     color: var(--platform-other-fg); }
+
+.btn-cta {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 10px 24px;
+  font-size: var(--text-app-body);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.btn-cta:hover { background: var(--cta-hover); }
+.btn-cta:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-ghost {
+  background: none;
+  border: 1px solid var(--app-border-3);
+  color: var(--app-fg-muted);
+  border-radius: var(--radius-md);
+  padding: 6px 14px;
+  font-size: var(--text-app-small);
+  cursor: pointer;
+  transition: border-color var(--transition-fast);
+}
+.btn-ghost:hover { border-color: var(--app-border-2); }

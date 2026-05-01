@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d0d; font-family: system-ui, sans-serif; padding: 20px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { flex: 1 1 80px; min-width: 72px; }
+  .chip { height: 52px; border-radius: 6px; }
+  .label { font-size: 10px; color: #666; margin-top: 4px; }
+  .val { font-size: 10px; color: #444; font-family: ui-monospace, monospace; }
+  .section { margin-bottom: 16px; }
+  .section-title { font-size: 10px; color: #555; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="section">
+  <div class="section-title">Backgrounds</div>
+  <div class="row">
+    <div class="swatch"><div class="chip" style="background:#0d0d0d;border:1px solid #222"></div><div class="label">bg</div><div class="val">#0d0d0d</div></div>
+    <div class="swatch"><div class="chip" style="background:#1a1a1a"></div><div class="label">surface</div><div class="val">#1a1a1a</div></div>
+    <div class="swatch"><div class="chip" style="background:#2a2a2a"></div><div class="label">surface-2</div><div class="val">#2a2a2a</div></div>
+  </div>
+</div>
+<div class="section">
+  <div class="section-title">Foreground</div>
+  <div class="row">
+    <div class="swatch"><div class="chip" style="background:#eeeeee"></div><div class="label">fg</div><div class="val">#eeeeee</div></div>
+    <div class="swatch"><div class="chip" style="background:#999999"></div><div class="label">muted</div><div class="val">#999999</div></div>
+    <div class="swatch"><div class="chip" style="background:#888888"></div><div class="label">dimmer</div><div class="val">#888888</div></div>
+    <div class="swatch"><div class="chip" style="background:#666666"></div><div class="label">faint</div><div class="val">#666666</div></div>
+  </div>
+</div>
+<div class="section">
+  <div class="section-title">Borders</div>
+  <div class="row">
+    <div class="swatch"><div class="chip" style="background:#222222"></div><div class="label">border</div><div class="val">#222222</div></div>
+    <div class="swatch"><div class="chip" style="background:#333333"></div><div class="label">border-2</div><div class="val">#333333</div></div>
+    <div class="swatch"><div class="chip" style="background:#555555"></div><div class="label">border-3</div><div class="val">#555555</div></div>
+  </div>
+</div>
+<div class="section">
+  <div class="section-title">Accent</div>
+  <div class="row">
+    <div class="swatch"><div class="chip" style="background:#ff4444"></div><div class="label">accent/CTA</div><div class="val">#ff4444</div></div>
+    <div class="swatch"><div class="chip" style="background:#e03333"></div><div class="label">accent hover</div><div class="val">#e03333</div></div>
+    <div class="swatch"><div class="chip" style="background:#4caf50"></div><div class="label">success</div><div class="val">#4caf50</div></div>
+  </div>
+</div>
+</body>
+</html>

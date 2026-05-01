@@ -3,7 +3,8 @@ module Api
     class ClipsController < ApplicationController
       def index
         clips = Clip.where(user_id: @current_user_id)
-        clips = clips.joins(:tags).where(tags: { name: params[:tag] }) if params[:tag].present?
+        tags_filter = Array(params[:tag]).flatten.select(&:present?)
+        clips = clips.joins(:tags).where(tags: { name: tags_filter }).distinct if tags_filter.any?
         clips = clips.where(platform: params[:platform])                if params[:platform].present?
         clips = clips.where("title ILIKE ?", "%#{params[:q]}%")         if params[:q].present?
         render json: clips.includes(:tags).map { |c| clip_json(c) }
@@ -17,36 +18,42 @@ module Api
       end
 
       def bulk
-        urls   = Array(params[:urls])
-        saved  = []
-        failed = []
+        urls    = Array(params[:urls])
+        user_id = @current_user_id
 
-        urls.each do |url|
-          existing = Clip.find_by(user_id: @current_user_id, url: url)
-          if existing
-            saved << clip_json(existing)
-            next
+        results = urls.map do |url|
+          Thread.new do
+            existing = Clip.find_by(user_id: user_id, url: url)
+            next { saved: clip_json(existing) } if existing
+
+            metadata = VideoMetadataService.fetch(url)
+            clip = Clip.create(
+              user_id:       user_id,
+              url:           url,
+              platform:      metadata[:platform] || "other",
+              title:         metadata[:title] || url,
+              thumbnail_url: metadata[:thumbnail_url]
+            )
+            clip.persisted? ? { saved: clip_json(clip) } : { failed: { url: url, reason: clip.errors.full_messages.join(", ") } }
+          rescue StandardError => e
+            { failed: { url: url, reason: e.message } }
+          ensure
+            ActiveRecord::Base.connection_pool.release_connection
           end
+        end.map(&:value)
 
-          metadata = VideoMetadataService.fetch(url)
-          clip = Clip.create(
-            user_id:       @current_user_id,
-            url:           url,
-            platform:      metadata[:platform] || "other",
-            title:         metadata[:title] || url,
-            thumbnail_url: metadata[:thumbnail_url]
-          )
-          clip.persisted? ? saved << clip_json(clip) : failed << { url: url, reason: clip.errors.full_messages.join(", ") }
-        rescue StandardError => e
-          failed << { url: url, reason: e.message }
-        end
-
-        render json: { saved: saved, failed: failed }
+        render json: {
+          saved:  results.filter_map { |r| r[:saved] },
+          failed: results.filter_map { |r| r[:failed] }
+        }
       end
 
       def update
         clip = Clip.find_by!(id: params[:id], user_id: @current_user_id)
-        clip.update!(lesson: params[:lesson] || clip.lesson, next_action: params[:next_action] || clip.next_action)
+        attrs = {}
+        attrs[:lesson]      = params[:lesson]      if params.key?(:lesson)
+        attrs[:next_action] = params[:next_action] if params.key?(:next_action)
+        clip.update!(attrs)
 
         if params[:tags].present?
           clip.tags = params[:tags].map { |name| Tag.find_or_create_by!(user_id: @current_user_id, name: name) }

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #111; font-family: system-ui, sans-serif; padding: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; align-items: end; margin-bottom: 20px; }
+  .block { background: #1a1a1a; border-radius: 3px; }
+  .label { font-size: 9px; color: #555; font-family: ui-monospace, monospace; text-align: center; margin-top: 3px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .token { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .dot { border-radius: 50%; background: #333; }
+  .lbl { font-size: 9px; color: #444; font-family: ui-monospace, monospace; }
+  .val { font-size: 9px; color: #333; font-family: ui-monospace, monospace; }
+  .section-title { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="section-title">Space scale (4px base)</div>
+<div class="grid">
+  <div class="token"><div class="block" style="height:4px;width:100%"></div><div class="label">4</div></div>
+  <div class="token"><div class="block" style="height:8px;width:100%"></div><div class="label">8</div></div>
+  <div class="token"><div class="block" style="height:12px;width:100%"></div><div class="label">12</div></div>
+  <div class="token"><div class="block" style="height:16px;width:100%"></div><div class="label">16</div></div>
+  <div class="token"><div class="block" style="height:20px;width:100%"></div><div class="label">20</div></div>
+  <div class="token"><div class="block" style="height:24px;width:100%"></div><div class="label">24</div></div>
+  <div class="token"><div class="block" style="height:32px;width:100%"></div><div class="label">32</div></div>
+  <div class="token"><div class="block" style="height:40px;width:100%"></div><div class="label">40</div></div>
+  <div class="token"><div class="block" style="height:48px;width:100%"></div><div class="label">48</div></div>
+  <div class="token"><div class="block" style="height:56px;width:100%"></div><div class="label">+</div></div>
+</div>
+</body>
+</html>

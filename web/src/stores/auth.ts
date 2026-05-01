@@ -12,14 +12,14 @@ export const useAuthStore = defineStore('auth', () => {
   async function loginWithGoogle() {
     await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/clips` }
+      options: { redirectTo: `${window.location.origin}/auth/callback` }
     })
   }
 
   async function loginWithGitHub() {
     await supabase.auth.signInWithOAuth({
       provider: 'github',
-      options: { redirectTo: `${window.location.origin}/clips` }
+      options: { redirectTo: `${window.location.origin}/auth/callback` }
     })
   }
 

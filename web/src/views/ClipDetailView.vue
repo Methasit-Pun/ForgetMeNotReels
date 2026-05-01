@@ -1,29 +1,45 @@
 <template>
-  <div class="detail-page" v-if="clip">
+  <div class="detail-page">
+    <div class="detail-inner">
     <router-link to="/clips" class="back-link">← Back</router-link>
-    <div class="detail-layout">
+
+    <div v-if="notFound" class="state-msg">Clip not found.</div>
+    <div v-else-if="!clip" class="state-msg">Loading…</div>
+
+    <div v-else class="detail-layout">
       <div class="media-side">
         <img v-if="clip.thumbnail_url" :src="clip.thumbnail_url" :alt="clip.title ?? ''" class="thumbnail" />
         <div v-else class="thumbnail-placeholder"><PlatformBadge :platform="clip.platform" /></div>
-        <PlatformBadge :platform="clip.platform" />
+        <PlatformBadge :platform="clip.platform" class="platform-badge-row" />
         <a :href="clip.url" target="_blank" rel="noopener" class="watch-link">Watch original ↗</a>
       </div>
+
       <div class="notes-side">
         <h1 class="title">{{ clip.title || clip.url }}</h1>
+
+        <div v-if="clip.ai_summary" class="ai-summary">
+          <span class="field-label">AI summary</span>
+          <p class="summary-text">{{ clip.ai_summary }}</p>
+        </div>
+
         <label class="field-label">Lesson learned</label>
         <textarea v-model="lesson" class="field-input" rows="4" placeholder="What did you learn from this?" />
+
         <label class="field-label">Next step action</label>
         <textarea v-model="nextAction" class="field-input" rows="3" placeholder="What will you do with this?" />
+
         <label class="field-label">Tags</label>
         <div class="tag-editor">
           <TagBadge v-for="tag in editTags" :key="tag" :name="tag" :removable="true" @remove="removeTag" />
-          <input v-model="newTag" @keydown.enter.prevent="addTag" placeholder="Add tag..." class="tag-input" />
+          <input v-model="newTag" @keydown.enter.prevent="addTag" placeholder="Add tag…" class="tag-input" />
         </div>
+
         <div class="actions">
-          <button @click="save" :disabled="saving" class="save-btn">{{ saving ? 'Saving...' : 'Save notes' }}</button>
+          <button @click="save" :disabled="saving" class="save-btn">{{ saving ? 'Saving…' : 'Save notes' }}</button>
           <button @click="deleteClip" class="delete-btn">Delete clip</button>
         </div>
       </div>
+    </div>
     </div>
   </div>
 </template>
@@ -32,15 +48,18 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useClipStore } from '@/stores/clips'
+import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
 
-const route  = useRoute()
-const router = useRouter()
-const store  = useClipStore()
+const route     = useRoute()
+const router    = useRouter()
+const store     = useClipStore()
+const tagStore  = useTagStore()
 
 const id         = computed(() => route.params.id as string)
 const clip       = computed(() => store.clips.find((c) => c.id === id.value))
+const notFound   = ref(false)
 const lesson     = ref('')
 const nextAction = ref('')
 const editTags   = ref<string[]>([])
@@ -48,12 +67,11 @@ const newTag     = ref('')
 const saving     = ref(false)
 
 onMounted(async () => {
-  if (!store.clips.length) await store.fetchClips()
-  if (clip.value) {
-    lesson.value     = clip.value.lesson ?? ''
-    nextAction.value = clip.value.next_action ?? ''
-    editTags.value   = [...clip.value.tags]
-  }
+  const found = await store.fetchClip(id.value)
+  if (!found) { notFound.value = true; return }
+  lesson.value     = found.lesson ?? ''
+  nextAction.value = found.next_action ?? ''
+  editTags.value   = [...found.tags]
 })
 
 function addTag() {
@@ -69,6 +87,7 @@ function removeTag(name: string) {
 async function save() {
   saving.value = true
   await store.updateClip(id.value, { lesson: lesson.value, next_action: nextAction.value, tags: editTags.value })
+  await tagStore.fetchTags()
   saving.value = false
 }
 
@@ -80,19 +99,47 @@ async function deleteClip() {
 </script>
 
 <style scoped>
-.detail-page { max-width: 960px; margin: 0 auto; padding: 24px; color: #eee; }
-.back-link { color: #999; text-decoration: none; font-size: 13px; }
+.detail-page {
+  min-height: 100vh;
+  background: #0d0d0d;
+  color: #eee;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+.detail-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.back-link { color: #999; text-decoration: none; font-size: 13px; transition: color 0.15s; }
+.back-link:hover { color: #ccc; }
+.state-msg { color: #555; margin-top: 48px; text-align: center; }
 .detail-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; margin-top: 24px; }
-.thumbnail { width: 100%; border-radius: 8px; }
+.thumbnail { width: 100%; border-radius: 8px; aspect-ratio: 16/9; object-fit: cover; }
 .thumbnail-placeholder { aspect-ratio: 16/9; background: #1a1a1a; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
-.watch-link { display: block; margin-top: 12px; color: #ff4444; font-size: 13px; }
-.title { font-size: 20px; font-weight: 700; margin: 0 0 20px; }
-.field-label { display: block; font-size: 12px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
-.field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; resize: vertical; margin-bottom: 16px; box-sizing: border-box; }
+.platform-badge-row { margin-top: 8px; display: block; }
+.watch-link { display: inline-block; margin-top: 10px; color: #ff4444; font-size: 13px; text-decoration: none; }
+.watch-link:hover { text-decoration: underline; }
+.title { font-size: 18px; font-weight: 700; margin: 0 0 20px; line-height: 1.4; }
+.ai-summary { background: #1a1a1a; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
+.summary-text { font-size: 13px; color: #bbb; line-height: 1.6; margin-top: 6px; }
+.field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: vertical; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; }
+.field-input:focus { outline: none; border-color: #555; }
+.field-input::placeholder { color: #444; }
 .tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
-.tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; width: 120px; }
+.tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-family: inherit; transition: border-color 0.15s; }
+.tag-input:focus { outline: none; border-color: #555; }
 .actions { display: flex; gap: 12px; }
-.save-btn { background: #ff4444; color: #fff; border: none; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; }
-.save-btn:disabled { opacity: 0.5; }
-.delete-btn { background: none; border: 1px solid #555; color: #999; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; }
+.save-btn { background: #ff4444; color: #fff; border: none; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background 0.15s; }
+.save-btn:hover:not(:disabled) { background: #e03333; }
+.save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.delete-btn { background: none; border: 1px solid #555; color: #999; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; transition: border-color 0.15s, color 0.15s; }
+.delete-btn:hover { border-color: #888; color: #ccc; }
+
+@media (max-width: 640px) {
+  .detail-layout { grid-template-columns: 1fr; }
+}
 </style>

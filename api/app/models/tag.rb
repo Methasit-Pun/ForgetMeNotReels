@@ -1,5 +1,5 @@
 class Tag < ApplicationRecord
-  has_many :clip_tags, dependent: :destroy
+  has_many :clip_tags, dependent: :delete_all
   has_many :clips, through: :clip_tags
 
   validates :name, presence: true

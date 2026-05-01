@@ -5,10 +5,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = defineProps<{ platform: 'youtube' | 'instagram' | 'facebook' | 'other' }>()
+const props = defineProps<{ platform: 'youtube' | 'tiktok' | 'instagram' | 'facebook' | 'other' }>()
 
 const label = computed(() => ({
-  youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', other: 'Other'
+  youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', other: 'Other'
 }[props.platform]))
 </script>
 
@@ -23,5 +23,6 @@ const label = computed(() => ({
 .platform-youtube   { background: #ff0000; color: #fff; }
 .platform-instagram { background: #c13584; color: #fff; }
 .platform-facebook  { background: #1877f2; color: #fff; }
+.platform-tiktok    { background: #010101; color: #fff; }
 .platform-other     { background: #444; color: #ccc; }
 </style>

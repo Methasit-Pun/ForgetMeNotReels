@@ -6,9 +6,10 @@ RSpec.describe "Api::V1::Clips", type: :request do
   let(:headers)       { auth_headers(user_id) }
 
   before do
-    allow(VideoMetadataService).to receive(:fetch).and_return(
-      { platform: "youtube", title: "My Video", thumbnail_url: "https://img.jpg" }
-    )
+    allow(VideoMetadataService).to receive(:fetch) do |url|
+      platform = VideoMetadataService.detect_platform(url)
+      { platform: platform, title: "Stubbed Video", thumbnail_url: "https://img.example.com/thumb.jpg" }
+    end
   end
 
   describe "POST /api/v1/clips/bulk" do
@@ -19,7 +20,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
 
     it "saves URLs and returns saved array" do
       post "/api/v1/clips/bulk",
-           params: { urls: ["https://youtu.be/abc"] },
+           params: { urls: ["https://www.facebook.com/reel/1813751402510085"] },
            headers: headers, as: :json
       expect(response).to have_http_status(:ok)
       json = JSON.parse(response.body)
@@ -29,19 +30,32 @@ RSpec.describe "Api::V1::Clips", type: :request do
 
     it "scopes clips to the authenticated user" do
       post "/api/v1/clips/bulk",
-           params: { urls: ["https://youtu.be/abc"] },
+           params: { urls: ["https://www.facebook.com/reel/1813751402510085"] },
            headers: headers, as: :json
       expect(Clip.last.user_id).to eq(user_id)
     end
 
     it "returns existing clip instead of duplicating" do
-      create(:clip, user_id: user_id, url: "https://youtu.be/abc")
+      create(:clip, user_id: user_id, url: "https://www.facebook.com/reel/1813751402510085", platform: "facebook")
       post "/api/v1/clips/bulk",
-           params: { urls: ["https://youtu.be/abc"] },
+           params: { urls: ["https://www.facebook.com/reel/1813751402510085"] },
            headers: headers, as: :json
       json = JSON.parse(response.body)
       expect(json["saved"].length).to eq(1)
       expect(Clip.where(user_id: user_id).count).to eq(1)
+    end
+
+    it "saves multiple URLs including Instagram and Facebook reels" do
+      post "/api/v1/clips/bulk",
+           params: { urls: [
+             "https://www.facebook.com/reel/1813751402510085",
+             "https://www.instagram.com/reel/DTiyexWAMpY/?hl=th"
+           ] },
+           headers: headers, as: :json
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json["saved"].length).to eq(2)
+      expect(json["failed"]).to be_empty
     end
 
     it "returns partial results when metadata fetch raises" do
@@ -66,7 +80,8 @@ RSpec.describe "Api::V1::Clips", type: :request do
 
     it "filters by platform" do
       create(:clip, user_id: user_id, platform: "youtube")
-      create(:clip, user_id: user_id, platform: "instagram", url: "https://instagram.com/reel/1")
+      create(:clip, user_id: user_id, platform: "instagram",
+             url: "https://www.instagram.com/reel/DTiyexWAMpY/?hl=th")
       get "/api/v1/clips", params: { platform: "youtube" }, headers: headers
       json = JSON.parse(response.body)
       expect(json.length).to eq(1)
@@ -79,6 +94,56 @@ RSpec.describe "Api::V1::Clips", type: :request do
       get "/api/v1/clips", params: { q: "focus" }, headers: headers
       json = JSON.parse(response.body)
       expect(json.length).to eq(1)
+    end
+
+    it "filters by tag name" do
+      tagged_clip   = create(:clip, user_id: user_id, url: "https://youtu.be/tagged01")
+      untagged_clip = create(:clip, user_id: user_id, url: "https://youtu.be/untagd01")
+      tag = create(:tag, user_id: user_id, name: "productivity")
+      tagged_clip.tags << tag
+      get "/api/v1/clips", params: { tag: "productivity" }, headers: headers
+      json = JSON.parse(response.body)
+      expect(json.length).to eq(1)
+      expect(json[0]["id"]).to eq(tagged_clip.id)
+    end
+  end
+
+  describe "GET /api/v1/clips/:id" do
+    let(:clip) { create(:clip, user_id: user_id) }
+
+    it "returns the clip with full JSON structure" do
+      get "/api/v1/clips/#{clip.id}", headers: headers
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json.keys).to match_array(
+        %w[id url platform title thumbnail_url lesson next_action ai_summary tags created_at updated_at]
+      )
+      expect(json["id"]).to eq(clip.id)
+      expect(json["url"]).to eq(clip.url)
+    end
+
+    it "includes associated tag names" do
+      tag = create(:tag, user_id: user_id, name: "deep-work")
+      clip.tags << tag
+      get "/api/v1/clips/#{clip.id}", headers: headers
+      json = JSON.parse(response.body)
+      expect(json["tags"]).to include("deep-work")
+    end
+
+    it "returns 404 for another user's clip" do
+      other_clip = create(:clip, user_id: other_user_id, url: "https://youtu.be/private01")
+      get "/api/v1/clips/#{other_clip.id}", headers: headers
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "returns 401 without a token" do
+      get "/api/v1/clips/#{clip.id}"
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 404 for a non-existent id" do
+      get "/api/v1/clips/#{SecureRandom.uuid}", headers: headers
+      expect(response).to have_http_status(:not_found)
     end
   end
 

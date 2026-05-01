@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d0d; font-family: system-ui, sans-serif; padding: 20px; }
+  .group { display: flex; flex-direction: column; gap: 10px; max-width: 340px; }
+  .lbl { font-size: 10px; color: #444; font-family: ui-monospace, monospace; margin-bottom: 2px; }
+  input, textarea, select { font-family: system-ui, sans-serif; }
+  .input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 8px 12px; font-size: 13px; width: 100%; outline: none; }
+  .input::placeholder { color: #555; }
+  .textarea { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px 12px; font-size: 14px; resize: vertical; width: 100%; outline: none; }
+  .textarea::placeholder { color: #555; }
+  .select { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 8px 12px; font-size: 13px; width: 100%; }
+  .tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; width: 120px; outline: none; }
+</style>
+</head>
+<body>
+<div class="group">
+  <div>
+    <div class="lbl">search input</div>
+    <input class="input" type="search" placeholder="Search clips…">
+  </div>
+  <div>
+    <div class="lbl">platform select</div>
+    <select class="select">
+      <option>All platforms</option>
+      <option>YouTube</option>
+      <option>Instagram</option>
+      <option>Facebook</option>
+    </select>
+  </div>
+  <div>
+    <div class="lbl">bulk URL textarea</div>
+    <textarea class="textarea" rows="4" placeholder="Paste video links here, one per line (YouTube, Instagram, Facebook)…"></textarea>
+  </div>
+  <div>
+    <div class="lbl">note textarea (lesson)</div>
+    <textarea class="textarea" rows="3" placeholder="What did you learn from this?"></textarea>
+  </div>
+  <div>
+    <div class="lbl">tag inline input</div>
+    <input class="tag-input" placeholder="Add tag…">
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d0d; font-family: system-ui, sans-serif; padding: 20px; }
+  .row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+  .item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .box { width: 48px; height: 48px; background: #2a2a2a; }
+  .label { font-size: 10px; color: #555; font-family: ui-monospace, monospace; }
+  .val { font-size: 9px; color: #333; font-family: ui-monospace, monospace; }
+  .divider { width: 1px; height: 48px; background: #1e1e1e; }
+  .section-title { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="section-title">Corner radii</div>
+<div class="row">
+  <div class="item">
+    <div class="box" style="border-radius:4px"></div>
+    <div class="label">sm</div>
+    <div class="val">4px — badge</div>
+  </div>
+  <div class="item">
+    <div class="box" style="border-radius:6px"></div>
+    <div class="label">md</div>
+    <div class="val">6px — btn/input</div>
+  </div>
+  <div class="item">
+    <div class="box" style="border-radius:8px"></div>
+    <div class="label">lg</div>
+    <div class="val">8px — card</div>
+  </div>
+  <div class="item">
+    <div class="box" style="border-radius:12px"></div>
+    <div class="label">xl</div>
+    <div class="val">12px — login card</div>
+  </div>
+  <div class="item">
+    <div class="box" style="border-radius:999px;width:80px;height:28px"></div>
+    <div class="label">pill</div>
+    <div class="val">999px — tags</div>
+  </div>
+</div>
+</body>
+</html>
