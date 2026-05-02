@@ -7,6 +7,7 @@ const router = createRouter({
     { path: '/',          component: () => import('@/views/LandingView.vue') },
     { path: '/clips',     component: () => import('@/views/ClipsView.vue'),       meta: { requiresAuth: true } },
     { path: '/clips/:id', component: () => import('@/views/ClipDetailView.vue'), meta: { requiresAuth: true } },
+    { path: '/graph',     component: () => import('@/views/GraphView.vue'),       meta: { requiresAuth: true } },
     { path: '/auth/callback', component: () => import('@/views/AuthCallbackView.vue') },
     { path: '/login',     redirect: '/' },
     { path: '/:pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue') },

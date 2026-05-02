@@ -1,38 +1,64 @@
 <template>
   <div class="clips-page">
-    <header class="page-header">
-      <div class="header-brand">
-        <img src="/logo.svg" alt="" width="24" height="23" />
-        <span class="brand-name">ForgetMeNotReels</span>
-      </div>
-      <button @click="authStore.logout()" class="logout-btn">Sign out</button>
-    </header>
+    <AppHeader />
 
     <main class="page-content">
       <BulkImportForm />
-      <FilterBar :tags="tagStore.tags" />
-      <div v-if="clipStore.loading && !clipStore.clips.length" class="loading-row">
-        <span class="loading-dot" /><span class="loading-dot" /><span class="loading-dot" />
+
+      <div class="mode-toggle">
+        <button :class="['mode-btn', { active: mode === 'browse' }]" @click="mode = 'browse'">Browse</button>
+        <button :class="['mode-btn', { active: mode === 'ask' }]" @click="mode = 'ask'">Ask</button>
       </div>
-      <ClipGrid v-else :clips="clipStore.clips" />
+
+      <template v-if="mode === 'browse'">
+        <FilterBar :tags="tagStore.tags" />
+        <div v-if="clipStore.loading && !clipStore.clips.length" class="sk-grid">
+          <SkeletonCard v-for="i in 8" :key="i" :index="i - 1" />
+        </div>
+        <ClipGrid v-else :clips="clipStore.clips" />
+      </template>
+
+      <template v-else>
+        <AskBar @search="onSearch" />
+        <AskResultList :results="askResults" :query="askQuery" :total-clips="clipStore.clips.length" />
+      </template>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import { useClipStore } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
+import type { SearchResult } from '@/stores/clips'
+import AppHeader from '@/components/AppHeader.vue'
 import BulkImportForm from '@/components/BulkImportForm.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import ClipGrid from '@/components/ClipGrid.vue'
+import SkeletonCard from '@/components/SkeletonCard.vue'
+import AskBar from '@/components/AskBar.vue'
+import AskResultList from '@/components/AskResultList.vue'
 
 const route = useRoute()
-const authStore = useAuthStore()
 const clipStore = useClipStore()
 const tagStore  = useTagStore()
+
+const mode = ref<'browse' | 'ask'>('browse')
+const askResults = ref<SearchResult[]>([])
+const askQuery = ref('')
+
+watch(mode, async (m) => {
+  if (m === 'ask') {
+    // Fetch all clips (no filters) so Ask searches the full library
+    await clipStore.fetchClips()
+  }
+})
+
+function onSearch(query: string) {
+  askQuery.value = query
+  askResults.value = clipStore.searchClips(query)
+}
 
 onMounted(async () => {
   await Promise.all([
@@ -56,43 +82,6 @@ watch(() => route.query, (query) => {
   -webkit-font-smoothing: antialiased;
 }
 
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 24px;
-  border-bottom: 1px solid #222;
-  position: sticky;
-  top: 0;
-  background: #0d0d0d;
-  z-index: 10;
-}
-
-.header-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brand-name {
-  font-size: 16px;
-  font-weight: 700;
-  color: #ff4444;
-  letter-spacing: -0.02em;
-}
-
-.logout-btn {
-  background: none;
-  border: 1px solid #333;
-  color: #888;
-  border-radius: 6px;
-  padding: 6px 14px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
-}
-.logout-btn:hover { border-color: #555; color: #bbb; }
-
 .page-content {
   max-width: 1200px;
   margin: 0 auto;
@@ -102,23 +91,38 @@ watch(() => route.query, (query) => {
   gap: 20px;
 }
 
-.loading-row {
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.mode-toggle {
   display: flex;
   gap: 6px;
-  justify-content: center;
-  padding: 60px 0;
 }
-.loading-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #444;
-  animation: blink 1.2s ease-in-out infinite;
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  background: #252525;
+  border: 1px solid #333;
+  color: #aaa;
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
 }
-.loading-dot:nth-child(2) { animation-delay: 0.2s; }
-.loading-dot:nth-child(3) { animation-delay: 0.4s; }
-@keyframes blink {
-  0%, 80%, 100% { opacity: 0.2; }
-  40% { opacity: 1; }
+.mode-btn:hover {
+  border-color: #555;
+  color: #ccc;
+  background: #2e2e2e;
+}
+.mode-btn.active {
+  background: rgba(255, 68, 68, 0.15);
+  border-color: #ff4444;
+  color: #ff6666;
 }
 </style>

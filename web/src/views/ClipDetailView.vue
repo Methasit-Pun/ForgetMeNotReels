@@ -23,7 +23,7 @@
         </div>
 
         <label class="field-label">Lesson learned</label>
-        <textarea v-model="lesson" class="field-input" rows="4" placeholder="What did you learn from this?" />
+        <textarea ref="lessonEl" v-model="lesson" class="field-input lesson-input" placeholder="What did you learn from this?" @input="growLesson" />
 
         <label class="field-label">Next step action</label>
         <textarea v-model="nextAction" class="field-input" rows="3" placeholder="What will you do with this?" />
@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useClipStore } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
@@ -60,11 +60,21 @@ const tagStore  = useTagStore()
 const id         = computed(() => route.params.id as string)
 const clip       = computed(() => store.clips.find((c) => c.id === id.value))
 const notFound   = ref(false)
+const lessonEl   = ref<HTMLTextAreaElement | null>(null)
 const lesson     = ref('')
 const nextAction = ref('')
 const editTags   = ref<string[]>([])
 const newTag     = ref('')
 const saving     = ref(false)
+
+function growLesson() {
+  const el = lessonEl.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight + 'px'
+}
+
+watch(lesson, () => nextTick(growLesson))
 
 onMounted(async () => {
   const found = await store.fetchClip(id.value)
@@ -72,6 +82,8 @@ onMounted(async () => {
   lesson.value     = found.lesson ?? ''
   nextAction.value = found.next_action ?? ''
   editTags.value   = [...found.tags]
+  await nextTick()
+  growLesson()
 })
 
 function addTag() {
@@ -126,7 +138,8 @@ async function deleteClip() {
 .ai-summary { background: #1a1a1a; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
 .summary-text { font-size: 13px; color: #bbb; line-height: 1.6; margin-top: 6px; }
 .field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
-.field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: vertical; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; }
+.field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: none; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; overflow: hidden; }
+.lesson-input { min-height: 220px; }
 .field-input:focus { outline: none; border-color: #555; }
 .field-input::placeholder { color: #444; }
 .tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }

@@ -1,5 +1,5 @@
 <template>
-  <div class="land">
+  <div class="land" :class="isDark ? 'dark' : 'light'">
     <!-- hero ──────────────────────────────────────── -->
     <div class="land-center">
       <div class="ticks" />
@@ -8,6 +8,25 @@
         <img src="/logo.svg" alt="" width="36" height="34" class="land-logo" />
         <span class="land-name">ForgetMeNotReels</span>
       </div>
+
+      <button class="theme-toggle" @click="toggleTheme" :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+        <!-- sun icon -->
+        <svg v-if="isDark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5"/>
+          <line x1="12" y1="1" x2="12" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="23"/>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+          <line x1="1" y1="12" x2="3" y2="12"/>
+          <line x1="21" y1="12" x2="23" y2="12"/>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+        <!-- moon icon -->
+        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
 
       <div class="counter">20+ videos at once</div>
 
@@ -79,20 +98,40 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
 
+const savedTheme = localStorage.getItem('theme')
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+const isDark = ref(savedTheme ? savedTheme === 'dark' : systemDark)
+
+function applyBodyBg() {
+  document.body.style.background = isDark.value ? '#16171d' : '#ffffff'
+}
+
+function toggleTheme() {
+  isDark.value = !isDark.value
+  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
+  applyBodyBg()
+}
+
+applyBodyBg()
+
 onMounted(async () => {
   if (auth.isAuthenticated) router.replace('/clips')
+})
+
+onUnmounted(() => {
+  document.body.style.background = ''
 })
 </script>
 
 <style scoped>
-/* ── design tokens (landing surface) ──────────────── */
+/* ── design tokens (light) ────────────────────────── */
 .land {
   --text:         #6b6375;
   --text-h:       #08060d;
@@ -122,8 +161,9 @@ onMounted(async () => {
   -webkit-font-smoothing: antialiased;
 }
 
+/* ── design tokens (dark — system preference) ─────── */
 @media (prefers-color-scheme: dark) {
-  .land {
+  .land:not(.light) {
     --text:         #9ca3af;
     --text-h:       #f3f4f6;
     --bg:           #16171d;
@@ -136,6 +176,35 @@ onMounted(async () => {
     --shadow:       rgba(0,0,0,0.40) 0 10px 15px -3px,
                     rgba(0,0,0,0.25) 0 4px 6px -2px;
   }
+}
+
+/* ── design tokens (dark — manual toggle) ─────────── */
+.land.dark {
+  --text:         #9ca3af;
+  --text-h:       #f3f4f6;
+  --bg:           #16171d;
+  --border:       #2e303a;
+  --code-bg:      #1f2028;
+  --accent:       #c084fc;
+  --accent-bg:    rgba(192, 132, 252, 0.15);
+  --accent-border:rgba(192, 132, 252, 0.50);
+  --social-bg:    rgba(47, 48, 58, 0.50);
+  --shadow:       rgba(0,0,0,0.40) 0 10px 15px -3px,
+                  rgba(0,0,0,0.25) 0 4px 6px -2px;
+}
+
+.land.light {
+  --text:         #6b6375;
+  --text-h:       #08060d;
+  --bg:           #ffffff;
+  --border:       #e5e4e7;
+  --code-bg:      #f4f3ec;
+  --accent:       #aa3bff;
+  --accent-bg:    rgba(170, 59, 255, 0.10);
+  --accent-border:rgba(170, 59, 255, 0.50);
+  --social-bg:    rgba(244, 243, 236, 0.50);
+  --shadow:       rgba(0,0,0,0.10) 0 10px 15px -3px,
+                  rgba(0,0,0,0.05) 0 4px 6px -2px;
 }
 
 /* ── hero ─────────────────────────────────────────── */
@@ -167,6 +236,25 @@ onMounted(async () => {
 }
 .ticks::before { left: 0;  border-left-color: var(--border); }
 .ticks::after  { right: 0; border-right-color: var(--border); }
+
+/* ── theme toggle ─────────────────────────────────── */
+.theme-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--social-bg);
+  color: var(--text-h);
+  cursor: pointer;
+  transition: box-shadow 0.2s, background 0.2s;
+}
+.theme-toggle:hover { box-shadow: var(--shadow); }
 
 .land-brand {
   display: flex;
@@ -241,8 +329,9 @@ h1 {
 .btn:hover { box-shadow: var(--shadow); }
 
 .btn-google { background: #fff; color: #333; border-color: #ddd; }
+.land.dark .btn-google { background: var(--social-bg); color: var(--text-h); border-color: var(--border); }
 @media (prefers-color-scheme: dark) {
-  .btn-google { background: var(--social-bg); color: var(--text-h); border-color: var(--border); }
+  .land:not(.light) .btn-google { background: var(--social-bg); color: var(--text-h); border-color: var(--border); }
 }
 
 .btn-github { background: #24292f; color: #fff; border-color: #24292f; }
@@ -331,5 +420,6 @@ h2 {
   .land-features { flex-direction: column; }
   .feature-docs { border-right: none; border-bottom: 1px solid var(--border); }
   .land-spacer { height: 48px; }
+  .theme-toggle { top: 12px; right: 12px; }
 }
 </style>

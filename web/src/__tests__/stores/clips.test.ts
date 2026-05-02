@@ -49,3 +49,113 @@ describe('clipStore', () => {
     expect(store.clips).toHaveLength(0)
   })
 })
+
+describe('clipStore.searchClips', () => {
+  function makeClip(overrides: Partial<{ id: string; title: string; lesson: string; next_action: string; tags: string[] }> = {}) {
+    return {
+      id: overrides.id ?? '1',
+      url: 'https://youtu.be/test',
+      platform: 'youtube' as const,
+      title: overrides.title ?? null,
+      thumbnail_url: null,
+      lesson: overrides.lesson ?? null,
+      next_action: overrides.next_action ?? null,
+      ai_summary: null,
+      tags: overrides.tags ?? [],
+      created_at: '',
+      updated_at: '',
+    }
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('returns empty array for empty query', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ title: 'career tips' })]
+    expect(store.searchClips('')).toEqual([])
+    expect(store.searchClips('   ')).toEqual([])
+  })
+
+  it('returns empty array when no clips are loaded', () => {
+    const store = useClipStore()
+    expect(store.searchClips('internship')).toEqual([])
+  })
+
+  it('returns empty array when no clips match the query', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ title: 'cooking pasta', lesson: 'add salt' })]
+    expect(store.searchClips('internship')).toHaveLength(0)
+  })
+
+  it('matches clip by title containing the query word', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ title: 'internship guide for beginners' })]
+    const results = store.searchClips('internship')
+    expect(results).toHaveLength(1)
+    expect(results[0].matchedFields).toContain('title')
+  })
+
+  it('expands "internship" and matches clip with "career" in lesson', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ lesson: 'this video covers career development for fresh grads' })]
+    const results = store.searchClips('internship')
+    expect(results).toHaveLength(1)
+    expect(results[0].matchedFields).toContain('lesson')
+  })
+
+  it('expands "internship" and matches clip tagged "job"', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ tags: ['job', 'tips'] })]
+    const results = store.searchClips('internship')
+    expect(results).toHaveLength(1)
+    expect(results[0].matchedFields).toContain('tags')
+  })
+
+  it('scores tag match (3pts) higher than lesson match (2pts)', () => {
+    const store = useClipStore()
+    const tagClip  = makeClip({ id: 'tag',  tags: ['career'] })
+    const textClip = makeClip({ id: 'text', lesson: 'career development tips' })
+    store.clips = [textClip, tagClip]
+    const results = store.searchClips('internship')
+    expect(results[0].clip.id).toBe('tag')
+    expect(results[0].score).toBeGreaterThan(results[1].score)
+  })
+
+  it('includes all fields that contributed to the match in matchedFields', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ title: 'career advice', lesson: 'great for job seekers', tags: ['resume'] })]
+    const results = store.searchClips('internship')
+    expect(results[0].matchedFields).toContain('title')
+    expect(results[0].matchedFields).toContain('lesson')
+    expect(results[0].matchedFields).toContain('tags')
+  })
+
+  it('does not score the same field twice for the same token', () => {
+    const store = useClipStore()
+    // "career" appears twice in lesson — should still only score 2pts for lesson
+    store.clips = [makeClip({ lesson: 'career and career paths' })]
+    const results = store.searchClips('internship')
+    // "internship" expands to include "career", lesson match = 2pts
+    // score should be exactly 2, not 4
+    expect(results[0].score).toBe(2)
+  })
+
+  it('matches case-insensitively', () => {
+    const store = useClipStore()
+    store.clips = [makeClip({ title: 'CAREER ADVICE', tags: ['JOB'] })]
+    const results = store.searchClips('internship')
+    expect(results).toHaveLength(1)
+  })
+
+  it('returns results sorted by score descending', () => {
+    const store = useClipStore()
+    store.clips = [
+      makeClip({ id: 'low',  title: 'job posting' }),
+      makeClip({ id: 'high', tags: ['career'], lesson: 'resume tips for job seekers' }),
+    ]
+    const results = store.searchClips('internship')
+    expect(results[0].score).toBeGreaterThanOrEqual(results[1].score)
+  })
+})

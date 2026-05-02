@@ -9,7 +9,7 @@ class ApplicationController < ActionController::API
   # Supabase rotates keys rarely; restart the server if you ever need a refresh.
   def self.supabase_jwks
     @supabase_jwks ||= begin
-      uri  = URI("#{ENV['VITE_SUPABASE_URL']}/auth/v1/.well-known/jwks.json")
+      uri  = URI("#{ENV['SUPABASE_URL']}/auth/v1/.well-known/jwks.json")
       body = Net::HTTP.get(uri)
       JSON.parse(body, symbolize_names: true)
     end

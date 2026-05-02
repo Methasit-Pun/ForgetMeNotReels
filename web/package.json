@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.1",
+    "3d-force-graph": "^1.80.0",
     "axios": "^1.15.2",
     "pinia": "^3.0.4",
+    "three-spritetext": "^1.10.0",
     "tslib": "^2.8.1",
     "vue": "^3.5.32",
     "vue-router": "^4.6.4"
