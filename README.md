@@ -4,14 +4,31 @@ Never lose a useful video again.
 
 ## What it does
 
-- Paste 20+ video links from YouTube, Instagram, or Facebook in one go
+### Clip Management
+- Paste 20+ video links in one go — supports **YouTube, Instagram, Facebook, TikTok**, and more
 - Each clip is saved with its title and thumbnail, auto-detected from the URL
 - Write a **lesson learned** and a **next step action** for each clip
-- Add **tags** to organise clips by topic
-- Filter and search your saved clips by platform, tag, or keyword
-- Log in with Google or GitHub — your clips are private to you
+- **Like** clips to mark your favorites
 
-**Coming soon:** AI-generated summary for each clip.
+### Search & Discovery
+- **Browse mode** — filter clips by platform, tag, or keyword; all filters persist in the URL
+- **Ask mode** — type a question or description (e.g. "startup fundraising") and the app finds semantically matching clips, weighted by tags, lessons, and titles
+
+### Tags & Auto-Tagging
+- Add **custom tags** to any clip
+- **Auto-tagging** analyses your lesson text (triggers at 50+ words) and suggests tags across 30+ business categories (marketing, product, finance, AI, etc.)
+- Dismiss suggestions you don't want — they won't reappear
+
+### 3D Graph View
+- Interactive **force-directed 3D graph** — clips as red nodes, tags as grey nodes
+- Click any node to see clip details or tag connections in a sidebar
+- Click a tag node to filter your clip library instantly
+
+### Auth
+- Sign in with **Google** (via Supabase) or **GitHub** (OAuth with CSRF protection)
+- All clips are private to your account
+
+**Coming soon:** AI-generated transcript summary and bullet-point insights for each clip.
 
 ## Monorepo structure
 

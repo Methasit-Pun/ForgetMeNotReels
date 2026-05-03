@@ -5,6 +5,9 @@ Rails.application.routes.draw do
         collection { post :bulk }
       end
       resources :tags, only: %i[index destroy]
+      
+      # GitHub OAuth callback
+      get "/auth/github/callback", to: "auth#github_callback"
     end
   end
 end

@@ -8,8 +8,7 @@
 
     <div v-else class="detail-layout">
       <div class="media-side">
-        <img v-if="clip.thumbnail_url" :src="clip.thumbnail_url" :alt="clip.title ?? ''" class="thumbnail" />
-        <div v-else class="thumbnail-placeholder"><PlatformBadge :platform="clip.platform" /></div>
+        <img :src="clip.thumbnail_url || '/blank_video.jpeg'" :alt="clip.title ?? ''" class="thumbnail" @error="(e) => ((e.target as HTMLImageElement).src = '/blank_video.jpeg')" />
         <PlatformBadge :platform="clip.platform" class="platform-badge-row" />
         <a :href="clip.url" target="_blank" rel="noopener" class="watch-link">Watch original ↗</a>
       </div>
@@ -30,7 +29,7 @@
 
         <label class="field-label">Tags</label>
         <div class="tag-editor">
-          <TagBadge v-for="tag in editTags" :key="tag" :name="tag" :removable="true" @remove="removeTag" />
+          <TagBadge v-for="tag in editTags" :key="tag" :name="tag" :removable="true" :auto="autoTagSet.has(tag)" @remove="removeTag" />
           <input v-model="newTag" @keydown.enter.prevent="addTag" placeholder="Add tag…" class="tag-input" />
         </div>
 
@@ -51,6 +50,7 @@ import { useClipStore } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
+import { extractAutoTags, wordCount } from '@/lib/autoTags'
 
 const route     = useRoute()
 const router    = useRouter()
@@ -67,6 +67,13 @@ const editTags   = ref<string[]>([])
 const newTag     = ref('')
 const saving     = ref(false)
 
+// Tracks which tags were auto-generated vs manually added
+const autoTagSet       = ref<Set<string>>(new Set())
+// Tracks auto-tags the user explicitly dismissed (won't re-add them)
+const dismissedAutoSet = ref<Set<string>>(new Set())
+
+let autoTagTimer: ReturnType<typeof setTimeout> | null = null
+
 function growLesson() {
   const el = lessonEl.value
   if (!el) return
@@ -74,7 +81,22 @@ function growLesson() {
   el.style.height = el.scrollHeight + 'px'
 }
 
-watch(lesson, () => nextTick(growLesson))
+function applyAutoTags(text: string) {
+  if (wordCount(text) <= 50) return
+  const suggested = extractAutoTags(text)
+  for (const tag of suggested) {
+    if (!editTags.value.includes(tag) && !dismissedAutoSet.value.has(tag)) {
+      editTags.value.push(tag)
+      autoTagSet.value.add(tag)
+    }
+  }
+}
+
+watch(lesson, (text) => {
+  nextTick(growLesson)
+  if (autoTagTimer) clearTimeout(autoTagTimer)
+  autoTagTimer = setTimeout(() => applyAutoTags(text), 600)
+})
 
 onMounted(async () => {
   const found = await store.fetchClip(id.value)
@@ -84,16 +106,26 @@ onMounted(async () => {
   editTags.value   = [...found.tags]
   await nextTick()
   growLesson()
+  // Run once on mount in case lesson is already long
+  applyAutoTags(lesson.value)
 })
 
 function addTag() {
   const t = newTag.value.trim().toLowerCase()
-  if (t && !editTags.value.includes(t)) editTags.value.push(t)
+  if (t && !editTags.value.includes(t)) {
+    editTags.value.push(t)
+    // Manual add — remove from dismissed so it stays
+    dismissedAutoSet.value.delete(t)
+  }
   newTag.value = ''
 }
 
 function removeTag(name: string) {
   editTags.value = editTags.value.filter((t) => t !== name)
+  if (autoTagSet.value.has(name)) {
+    autoTagSet.value.delete(name)
+    dismissedAutoSet.value.add(name)
+  }
 }
 
 async function save() {

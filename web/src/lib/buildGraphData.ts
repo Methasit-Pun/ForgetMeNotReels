@@ -6,6 +6,7 @@ export interface GraphNode {
   label: string
   clipId?: string
   count?: number
+  platform?: 'youtube' | 'tiktok' | 'instagram' | 'facebook' | 'other'
 }
 
 export interface GraphLink {
@@ -29,6 +30,7 @@ export function buildGraphData(clips: Clip[]): GraphData {
       type: 'clip',
       label: clip.title ?? clip.url,
       clipId: clip.id,
+      platform: clip.platform,
     })
     for (const tag of clip.tags) {
       tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)

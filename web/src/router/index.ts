@@ -9,6 +9,7 @@ const router = createRouter({
     { path: '/clips/:id', component: () => import('@/views/ClipDetailView.vue'), meta: { requiresAuth: true } },
     { path: '/graph',     component: () => import('@/views/GraphView.vue'),       meta: { requiresAuth: true } },
     { path: '/auth/callback', component: () => import('@/views/AuthCallbackView.vue') },
+    { path: '/auth/github/callback', component: () => import('@/views/GitHubCallbackView.vue') },
     { path: '/login',     redirect: '/' },
     { path: '/:pathMatch(.*)*', component: () => import('@/views/NotFoundView.vue') },
   ]
@@ -17,8 +18,9 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
   const { data } = await supabase.auth.getSession()
-  if (!data.session) return '/'
-  return true
+  if (data.session) return true
+  if (localStorage.getItem('github_user')) return true
+  return '/'
 })
 
 export default router

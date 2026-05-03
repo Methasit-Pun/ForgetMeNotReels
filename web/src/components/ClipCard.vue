@@ -2,15 +2,11 @@
   <router-link :to="`/clips/${clip.id}`" class="clip-card">
     <div class="thumbnail">
       <img
-        v-if="clip.thumbnail_url"
         :src="thumbnailSrc"
         :alt="clip.title ?? 'Video'"
         loading="lazy"
         @error="onThumbnailError"
       />
-      <div v-else class="thumbnail-placeholder">
-        <PlatformBadge :platform="clip.platform" />
-      </div>
       <PlatformBadge :platform="clip.platform" class="thumbnail-badge" />
       <button
         class="like-btn"
@@ -42,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import PlatformBadge from './PlatformBadge.vue'
 import { useClipStore } from '@/stores/clips'
@@ -54,9 +50,11 @@ const router = useRouter()
 const route = useRoute()
 const clipStore = useClipStore()
 
-const thumbnailSrc = computed(() => props.clip.thumbnail_url ?? '')
+const thumbnailSrc = ref(props.clip.thumbnail_url || '/blank_video.jpeg')
 
-function onThumbnailError() {}
+function onThumbnailError() {
+  thumbnailSrc.value = '/blank_video.jpeg'
+}
 
 const activeTags = computed<string[]>(() => {
   const t = route.query.tag
