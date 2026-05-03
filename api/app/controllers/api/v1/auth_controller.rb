@@ -46,7 +46,9 @@ module Api
         #   u.avatar_url = user_info[:avatar_url]
         # end
 
-        # Return success with user info and token
+        # Issue our own JWT so the frontend can authenticate future API calls
+        app_token = issue_app_token("github:#{user_info[:id]}")
+
         render json: {
           success: true,
           user: {
@@ -57,11 +59,21 @@ module Api
             name: user_info[:name]
           },
           access_token: token_response[:access_token],
+          app_token: app_token,
           token_type: token_response[:token_type]
         }, status: :ok
       end
 
       private
+
+      def issue_app_token(user_id)
+        payload = {
+          sub: user_id,
+          iat: Time.now.to_i,
+          exp: (Time.now + 30.days).to_i
+        }
+        JWT.encode(payload, ENV["SECRET_KEY_BASE"], "HS256")
+      end
 
       # Exchange GitHub authorization code for access token
       def exchange_code_for_token(code)

@@ -41,7 +41,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_05_01_000003) do
     t.string "platform", default: "other", null: false
     t.text "title"
     t.text "thumbnail_url"
-    t.text "lesson"
+    t.text "lesson" 
     t.text "next_action"
     t.text "ai_summary"
     t.datetime "created_at", null: false
