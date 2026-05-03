@@ -121,7 +121,7 @@ function toggleTheme() {
 
 applyBodyBg()
 
-onMounted(async () => {
+onMounted(() => {
   if (auth.isAuthenticated) router.replace('/clips')
 })
 

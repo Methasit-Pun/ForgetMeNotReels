@@ -10,13 +10,21 @@
         <router-link to="/graph" class="nav-link" active-class="nav-link--active">Graph</router-link>
       </nav>
     </div>
-    <button @click="authStore.logout()" class="logout-btn">Sign out</button>
+    <button @click="signOut" class="logout-btn">Sign out</button>
   </header>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
+const router = useRouter()
 const authStore = useAuthStore()
+
+function signOut() {
+  authStore.logout()
+  router.push('/')
+}
 </script>
 
 <style scoped>

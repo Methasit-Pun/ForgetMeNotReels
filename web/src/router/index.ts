@@ -17,8 +17,12 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
-  const { data } = await supabase.auth.getSession()
-  if (data.session) return true
+  try {
+    const { data } = await supabase.auth.getSession()
+    if (data.session) return true
+  } catch {
+    // Supabase unavailable — fall through to GitHub check
+  }
   if (localStorage.getItem('github_user')) return true
   return '/'
 })

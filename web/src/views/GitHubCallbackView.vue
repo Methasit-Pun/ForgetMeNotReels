@@ -11,33 +11,26 @@ onMounted(async () => {
   const { code, state, error } = parseGitHubCallback()
 
   if (error) {
-    console.error('GitHub OAuth error:', error)
     router.replace('/?error=' + encodeURIComponent(error))
     return
   }
 
   if (!code) {
-    console.error('No authorization code received')
     router.replace('/?error=no_code')
     return
   }
 
-  // Validate state for CSRF protection
   if (!state || !validateGitHubState(state)) {
-    console.error('Invalid state parameter - possible CSRF attack')
     router.replace('/?error=invalid_state')
     return
   }
 
   try {
-    // Exchange code for token via backend
     const response = await exchangeGitHubCode(code)
 
     if (response.success) {
-      // Store the access token
       localStorage.setItem('github_access_token', response.access_token)
-
-      // Update auth store with user info
+      if (response.app_token) localStorage.setItem('github_app_token', response.app_token)
       auth.setGitHubUser({
         id: response.user.id,
         login: response.user.login,
@@ -45,14 +38,11 @@ onMounted(async () => {
         avatar_url: response.user.avatar_url,
         name: response.user.name
       })
-
-      // Redirect to clips page
       router.replace('/clips')
     } else {
       throw new Error(response.error || 'Authentication failed')
     }
   } catch (err) {
-    console.error('GitHub authentication failed:', err)
     const message = err instanceof Error ? err.message : 'Authentication failed'
     router.replace('/?error=' + encodeURIComponent(message))
   }

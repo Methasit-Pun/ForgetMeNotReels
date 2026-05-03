@@ -6,15 +6,23 @@ import { supabase } from '@/lib/supabase'
 const router = useRouter()
 
 onMounted(async () => {
-  // Supabase auto-processes the code/hash from the URL on page load.
-  // Give it a tick, then check if the session is already ready.
+  // Check if session already exists (e.g. page refresh)
+  const { data: existing } = await supabase.auth.getSession()
+  if (existing.session) {
+    router.replace('/clips')
+    return
+  }
+
+  // detectSessionInUrl is off so we must manually exchange the PKCE code
+  await supabase.auth.exchangeCodeForSession(window.location.href)
+
   const { data } = await supabase.auth.getSession()
   if (data.session) {
     router.replace('/clips')
     return
   }
 
-  // Not ready yet — wait for the SIGNED_IN event from the code exchange.
+  // Fallback: wait for auth state event in case exchange is still in flight
   const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
     if (session) {
       subscription.unsubscribe()
@@ -25,7 +33,6 @@ onMounted(async () => {
     }
   })
 
-  // Safety fallback: if nothing happens in 8 s, bail to landing.
   setTimeout(() => {
     subscription.unsubscribe()
     router.replace('/')

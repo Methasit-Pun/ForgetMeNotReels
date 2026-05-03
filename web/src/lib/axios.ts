@@ -8,6 +8,7 @@ const api = axios.create({
 api.interceptors.request.use(async (config) => {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
+    ?? localStorage.getItem('github_app_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -17,7 +18,8 @@ api.interceptors.response.use(
   async (error) => {
     if (error.response?.status === 401) {
       const { data } = await supabase.auth.getSession()
-      if (!data.session) window.location.href = '/'
+      const hasGitHubSession = !!localStorage.getItem('github_user')
+      if (!data.session && !hasGitHubSession) window.location.href = '/'
     }
     return Promise.reject(error)
   }

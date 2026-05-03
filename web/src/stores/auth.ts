@@ -14,14 +14,24 @@ interface GitHubUser {
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
-  const githubUser = ref<GitHubUser | null>(null)
+
+  // Read synchronously at store creation — before any component mounts
+  function loadGitHubUserFromStorage(): GitHubUser | null {
+    try {
+      const raw = localStorage.getItem('github_user')
+      return raw ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
+  }
+  const githubUser = ref<GitHubUser | null>(loadGitHubUserFromStorage())
+
   const isAuthenticated = computed(() => user.value !== null || githubUser.value !== null)
 
   function setUser(u: User | null) { user.value = u }
 
   function setGitHubUser(u: GitHubUser | null) {
     githubUser.value = u
-    // Store in localStorage for persistence
     if (u) {
       localStorage.setItem('github_user', JSON.stringify(u))
     } else {
@@ -41,27 +51,21 @@ export const useAuthStore = defineStore('auth', () => {
     initiateGitHubLogin()
   }
 
-  async function logout() {
-    await supabase.auth.signOut()
+  function logout() {
     user.value = null
     githubUser.value = null
     localStorage.removeItem('github_access_token')
+    localStorage.removeItem('github_app_token')
     localStorage.removeItem('github_user')
+    supabase.auth.signOut()
   }
 
   async function init() {
-    // Check for Supabase session
-    const { data } = await supabase.auth.getSession()
-    user.value = data.session?.user ?? null
-
-    // Check for GitHub user in localStorage
-    const storedGitHubUser = localStorage.getItem('github_user')
-    if (storedGitHubUser) {
-      try {
-        githubUser.value = JSON.parse(storedGitHubUser)
-      } catch (e) {
-        console.error('Failed to parse GitHub user from localStorage:', e)
-      }
+    try {
+      const { data } = await supabase.auth.getSession()
+      user.value = data.session?.user ?? null
+    } catch (e) {
+      console.warn('[auth] supabase.getSession failed (GitHub users unaffected):', e)
     }
 
     supabase.auth.onAuthStateChange((_event, session) => {
