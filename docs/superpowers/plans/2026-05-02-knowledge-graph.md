@@ -212,7 +212,7 @@ Expected: all 6 tests `PASS`.
   <header class="app-header">
     <div class="header-left">
       <div class="header-brand">
-        <img src="/logo.svg" alt="" width="24" height="23" />
+        <img src="/logo.png" alt="" width="24" height="23" />
         <span class="brand-name">ForgetMeNotReels</span>
       </div>
       <nav class="header-nav">
@@ -299,7 +299,7 @@ Replace:
 ```html
     <header class="page-header">
       <div class="header-brand">
-        <img src="/logo.svg" alt="" width="24" height="23" />
+        <img src="/logo.png" alt="" width="24" height="23" />
         <span class="brand-name">ForgetMeNotReels</span>
       </div>
       <button @click="authStore.logout()" class="logout-btn">Sign out</button>

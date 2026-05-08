@@ -5,7 +5,7 @@
       <div class="ticks" />
 
       <div class="land-brand">
-        <img src="/logo.svg" alt="" width="36" height="34" class="land-logo" />
+        <img src="/logo.png" alt="" width="36" height="34" class="land-logo" />
         <span class="land-name">ForgetMeNotReels</span>
       </div>
 

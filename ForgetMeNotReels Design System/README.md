@@ -160,7 +160,7 @@ Used for social/external links in the landing footer:
 **No emoji** anywhere in the product UI.
 
 **Assets:**
-- `assets/logo.svg` — the ForgetMeNotReels lightning bolt logo (purple `#863bff`)
+- `assets/logo.png` — the ForgetMeNotReels lightning bolt logo (purple `#863bff`)
 - `assets/icons.svg` — all UI symbols (copy of `web/public/icons.svg`)
 - `assets/hero.png` — 3D isometric hero illustration (purple-lit layered block)
 
@@ -174,7 +174,7 @@ Used for social/external links in the landing footer:
 ├── SKILL.md                         ← Agent skill descriptor
 ├── colors_and_type.css              ← CSS custom properties (colors + type)
 ├── assets/
-│   ├── logo.svg                     ← Brand logo (lightning bolt, purple)
+	│   ├── logo.png                     ← Brand logo (lightning bolt, purple)
 │   ├── icons.svg                    ← UI icon symbols (SVG sprite)
 │   └── hero.png                     ← Hero illustration (3D isometric block)
 ├── fonts/                           ← (empty — system font stack; see note)
