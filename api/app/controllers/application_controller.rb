@@ -3,16 +3,21 @@ require "net/http"
 class ApplicationController < ActionController::API
   before_action :authenticate!
 
+  JWKS_TTL     = 3600
+  JWKS_MUTEX   = Mutex.new
+
   private
 
-  # Fetched once per process, cached for the lifetime of the server.
-  # Supabase rotates keys rarely; restart the server if you ever need a refresh.
   def self.supabase_jwks
-    @supabase_jwks ||= begin
-      uri  = URI("#{ENV['SUPABASE_URL']}/auth/v1/.well-known/jwks.json")
-      body = Net::HTTP.get(uri)
-      JSON.parse(body, symbolize_names: true)
+    JWKS_MUTEX.synchronize do
+      if @supabase_jwks.nil? || Time.now.to_i - @supabase_jwks_fetched_at.to_i > JWKS_TTL
+        uri = URI("#{ENV['SUPABASE_URL']}/auth/v1/.well-known/jwks.json")
+        body = Net::HTTP.get(uri)
+        @supabase_jwks = JSON.parse(body, symbolize_names: true)
+        @supabase_jwks_fetched_at = Time.now
+      end
     end
+    @supabase_jwks
   end
 
   def authenticate!

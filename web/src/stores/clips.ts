@@ -12,13 +12,23 @@ export interface Clip {
   lesson: string | null
   next_action: string | null
   ai_summary: string | null
+  status: 'unseen' | 'watched' | 'reviewed'
+  queued: boolean
   tags: string[]
   created_at: string
   updated_at: string
 }
 
+export interface DraftPost {
+  caption: string
+  thumbnail_url: string | null
+  char_count: number
+  char_limit: number
+}
+
 export interface BulkResult {
   saved: Clip[]
+  duplicates: Clip[]
   failed: { url: string; reason: string }[]
 }
 
@@ -37,24 +47,16 @@ export const useClipStore = defineStore('clips', () => {
 
   function isLiked(id: string) { return likedIds.value.has(id) }
 
-  async function toggleLike(id: string) {
-    const wasLiked = likedIds.value.has(id)
-    wasLiked ? likedIds.value.delete(id) : likedIds.value.add(id)
+  function toggleLike(id: string) {
+    likedIds.value.has(id) ? likedIds.value.delete(id) : likedIds.value.add(id)
     likedIds.value = new Set(likedIds.value)
     localStorage.setItem('fmnr-liked', JSON.stringify([...likedIds.value]))
-    try {
-      await api.patch(`/api/v1/clips/${id}`, { liked: !wasLiked })
-    } catch {
-      wasLiked ? likedIds.value.add(id) : likedIds.value.delete(id)
-      likedIds.value = new Set(likedIds.value)
-      localStorage.setItem('fmnr-liked', JSON.stringify([...likedIds.value]))
-    }
   }
 
   async function fetchClips(filters: Record<string, string | string[]> = {}) {
     loading.value = true
-    const { data } = await api.get<Clip[]>('/api/v1/clips', { params: filters })
-    clips.value = data
+    const { data } = await api.get<{ clips: Clip[]; meta: { total: number; page: number; per_page: number; pages: number } }>('/api/v1/clips', { params: filters })
+    clips.value = data.clips
     loading.value = false
   }
 
@@ -78,16 +80,28 @@ export const useClipStore = defineStore('clips', () => {
     return data
   }
 
-  async function updateClip(id: string, payload: Partial<Pick<Clip, 'lesson' | 'next_action' | 'tags'>>) {
+  async function updateClip(id: string, payload: Partial<Pick<Clip, 'lesson' | 'next_action' | 'tags' | 'status' | 'queued'>>) {
     const { data } = await api.patch<Clip>(`/api/v1/clips/${id}`, payload)
     const idx = clips.value.findIndex((c) => c.id === id)
     if (idx !== -1) clips.value[idx] = data
     return data
   }
 
+  async function toggleQueued(id: string) {
+    const clip = clips.value.find((c) => c.id === id)
+    if (!clip) return
+    clips.value = clips.value.map((c) => c.id === id ? { ...c, queued: !c.queued } : c)
+    await api.patch<Clip>(`/api/v1/clips/${id}`, { queued: !clip.queued })
+  }
+
   async function deleteClip(id: string) {
     await api.delete(`/api/v1/clips/${id}`)
     clips.value = clips.value.filter((c) => c.id !== id)
+  }
+
+  async function draftPost(id: string): Promise<DraftPost> {
+    const { data } = await api.post<DraftPost>(`/api/v1/clips/${id}/draft_post`)
+    return data
   }
 
   function searchClips(query: string): SearchResult[] {
@@ -133,5 +147,5 @@ export const useClipStore = defineStore('clips', () => {
       .sort((a, b) => b.score - a.score)
   }
 
-  return { clips, loading, likedIds, isLiked, toggleLike, fetchClips, fetchClip, bulkSave, updateClip, deleteClip, searchClips }
+  return { clips, loading, likedIds, isLiked, toggleLike, fetchClips, fetchClip, bulkSave, updateClip, toggleQueued, deleteClip, searchClips, draftPost }
 })

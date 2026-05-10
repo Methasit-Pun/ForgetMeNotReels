@@ -1,19 +1,37 @@
 require "net/http"
 require "json"
+require "openssl"
 
 module Api
   module V1
     class AuthController < ApplicationController
-      skip_before_action :authenticate!, only: %i[github_callback]
+      skip_before_action :authenticate!, only: %i[github_auth_url github_callback]
 
-      # Handle GitHub OAuth callback
-      # Receives authorization code from GitHub and exchanges it for an access token
+      STATE_TTL = 600 # 10 minutes
+
+      # GET /api/v1/auth/github
+      # Generates a signed state token and returns the GitHub OAuth URL.
+      # Frontend must redirect the user to auth_url and store state for validation.
+      def github_auth_url
+        state       = generate_signed_state
+        client_id   = ENV.fetch("GITHUB_CLIENT_ID")
+        callback    = ENV.fetch("GITHUB_CALLBACK_URL", "#{request.base_url}/auth/github/callback")
+        qs          = URI.encode_www_form(
+          client_id:    client_id,
+          redirect_uri: callback,
+          scope:        "read:user user:email",
+          state:        state,
+          allow_signup: "true"
+        )
+        render json: { state: state, auth_url: "https://github.com/login/oauth/authorize?#{qs}" }
+      end
+
+      # POST /api/v1/auth/github/callback
       def github_callback
-        code = params[:code]
+        code  = params[:code]
         state = params[:state]
         error = params[:error]
 
-        # Check for errors from GitHub
         if error.present?
           return render json: {
             error: "GitHub authorization failed",
@@ -21,123 +39,96 @@ module Api
           }, status: :unauthorized
         end
 
-        unless code.present?
-          return render json: { error: "Missing authorization code" }, status: :bad_request
+        return render json: { error: "Missing authorization code" }, status: :bad_request unless code.present?
+
+        unless state.present? && valid_signed_state?(state)
+          return render json: { error: "Invalid or expired state parameter" }, status: :bad_request
         end
 
-        # Exchange code for access token
         token_response = exchange_code_for_token(code)
+        return render json: token_response, status: :unauthorized if token_response[:error]
 
-        if token_response[:error]
-          return render json: token_response, status: :unauthorized
-        end
-
-        # Extract user info using the access token
         user_info = fetch_user_info(token_response[:access_token])
+        return render json: user_info, status: :unauthorized if user_info[:error]
 
-        if user_info[:error]
-          return render json: user_info, status: :unauthorized
-        end
-
-        # Optionally: Create/update user in your database
-        # user = User.find_or_create_by(github_id: user_info[:id]) do |u|
-        #   u.email = user_info[:email]
-        #   u.login = user_info[:login]
-        #   u.avatar_url = user_info[:avatar_url]
-        # end
-
-        # Issue our own JWT so the frontend can authenticate future API calls
         app_token = issue_app_token("github:#{user_info[:id]}")
 
         render json: {
-          success: true,
+          success:   true,
           user: {
-            id: user_info[:id],
-            login: user_info[:login],
-            email: user_info[:email],
+            id:         user_info[:id],
+            login:      user_info[:login],
+            email:      user_info[:email],
             avatar_url: user_info[:avatar_url],
-            name: user_info[:name]
+            name:       user_info[:name]
           },
-          access_token: token_response[:access_token],
-          app_token: app_token,
-          token_type: token_response[:token_type]
+          app_token: app_token
         }, status: :ok
       end
 
       private
 
+      def generate_signed_state
+        nonce     = SecureRandom.hex(16)
+        timestamp = Time.now.to_i.to_s
+        payload   = "#{nonce}.#{timestamp}"
+        sig       = OpenSSL::HMAC.hexdigest("sha256", ENV["SECRET_KEY_BASE"], payload)
+        "#{payload}.#{sig}"
+      end
+
+      def valid_signed_state?(state)
+        parts = state.split(".")
+        return false unless parts.length == 3
+
+        nonce, timestamp_str, sig = parts
+        timestamp = timestamp_str.to_i
+        return false if (Time.now.to_i - timestamp) > STATE_TTL || timestamp > Time.now.to_i
+
+        expected = OpenSSL::HMAC.hexdigest("sha256", ENV["SECRET_KEY_BASE"], "#{nonce}.#{timestamp_str}")
+        ActiveSupport::SecurityUtils.secure_compare(sig, expected)
+      end
+
       def issue_app_token(user_id)
-        payload = {
-          sub: user_id,
-          iat: Time.now.to_i,
-          exp: (Time.now + 30.days).to_i
-        }
+        payload = { sub: user_id, iat: Time.now.to_i, exp: (Time.now + 30.days).to_i }
         JWT.encode(payload, ENV["SECRET_KEY_BASE"], "HS256")
       end
 
-      # Exchange GitHub authorization code for access token
       def exchange_code_for_token(code)
-        uri = URI("https://github.com/login/oauth/access_token")
+        uri  = URI("https://github.com/login/oauth/access_token")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
 
-        request = Net::HTTP::Post.new(uri.path)
-        request["Accept"] = "application/json"
-        request.set_form_data({
-          client_id: ENV["GITHUB_CLIENT_ID"],
+        req = Net::HTTP::Post.new(uri.path)
+        req["Accept"] = "application/json"
+        req.set_form_data(
+          client_id:     ENV["GITHUB_CLIENT_ID"],
           client_secret: ENV["GITHUB_CLIENT_SECRET"],
-          code: code
-        })
+          code:          code
+        )
 
-        response = http.request(request)
-        result = JSON.parse(response.body, symbolize_names: true)
-
-        if result[:error]
-          {
-            error: result[:error],
-            error_description: result[:error_description]
-          }
-        else
-          {
-            access_token: result[:access_token],
-            token_type: result[:token_type],
-            scope: result[:scope]
-          }
-        end
+        result = JSON.parse(http.request(req).body, symbolize_names: true)
+        result[:error] ? { error: result[:error], error_description: result[:error_description] }
+                       : { access_token: result[:access_token], token_type: result[:token_type], scope: result[:scope] }
       rescue StandardError => e
-        {
-          error: "Failed to exchange code for token",
-          error_description: e.message
-        }
+        { error: "Failed to exchange code for token", error_description: e.message }
       end
 
-      # Fetch authenticated user information from GitHub
       def fetch_user_info(access_token)
-        uri = URI("https://api.github.com/user")
+        uri  = URI("https://api.github.com/user")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
 
-        request = Net::HTTP::Get.new(uri.path)
-        request["Authorization"] = "Bearer #{access_token}"
-        request["User-Agent"] = "ForgetMeNotReels"
-        request["Accept"] = "application/json"
+        req = Net::HTTP::Get.new(uri.path)
+        req["Authorization"] = "Bearer #{access_token}"
+        req["User-Agent"]    = "ForgetMeNotReels"
+        req["Accept"]        = "application/json"
 
-        response = http.request(request)
-        result = JSON.parse(response.body, symbolize_names: true)
-
-        if response.code.to_i >= 400
-          {
-            error: "Failed to fetch user info",
-            error_description: result[:message]
-          }
-        else
-          result
-        end
+        response = http.request(req)
+        result   = JSON.parse(response.body, symbolize_names: true)
+        response.code.to_i >= 400 ? { error: "Failed to fetch user info", error_description: result[:message] }
+                                  : result
       rescue StandardError => e
-        {
-          error: "Failed to fetch user info",
-          error_description: e.message
-        }
+        { error: "Failed to fetch user info", error_description: e.message }
       end
     end
   end

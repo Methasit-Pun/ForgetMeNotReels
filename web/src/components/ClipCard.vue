@@ -9,6 +9,17 @@
       />
       <PlatformBadge :platform="clip.platform" class="thumbnail-badge" />
       <button
+        class="queue-btn"
+        :class="{ queued: clip.queued }"
+        @click.prevent.stop="clipStore.toggleQueued(clip.id)"
+        :aria-label="clip.queued ? 'Remove from Watch Later' : 'Add to Watch Later'"
+        title="Watch Later"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/>
+        </svg>
+      </button>
+      <button
         class="like-btn"
         :class="{ liked: clipStore.isLiked(clip.id) }"
         @click.prevent.stop="clipStore.toggleLike(clip.id)"
@@ -32,7 +43,12 @@
           @click.prevent.stop="filterByTag(tag)"
         >{{ tag }}</button>
       </div>
-      <time class="date">{{ formatDate(clip.created_at) }}</time>
+      <div class="card-footer">
+        <time class="date">{{ formatDate(clip.created_at) }}</time>
+        <span class="status-dot" :class="clip.status" :title="statusLabel[clip.status]">
+          {{ statusLabel[clip.status] }}
+        </span>
+      </div>
     </div>
   </router-link>
 </template>
@@ -49,6 +65,12 @@ const props = defineProps<{ clip: Clip }>()
 const router = useRouter()
 const route = useRoute()
 const clipStore = useClipStore()
+
+const statusLabel: Record<string, string> = {
+  unseen: 'Unseen',
+  watched: 'Watched',
+  reviewed: 'Reviewed',
+}
 
 const thumbnailSrc = ref(props.clip.thumbnail_url || '/blank_video.jpeg')
 
@@ -90,6 +112,26 @@ function formatDate(iso: string) {
 .thumbnail img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
 .thumbnail-placeholder { aspect-ratio: 16/9; background: #2a2a2a; display: flex; align-items: center; justify-content: center; }
 .thumbnail-badge { position: absolute; bottom: 8px; left: 8px; }
+
+.queue-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.55);
+  color: #888;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+  backdrop-filter: blur(4px);
+}
+.queue-btn:hover { color: #f5a623; background: rgba(0, 0, 0, 0.75); }
+.queue-btn.queued { color: #f5a623; }
 
 .like-btn {
   position: absolute;
@@ -134,5 +176,18 @@ function formatDate(iso: string) {
 .tag-pill:hover { background: #2e2e2e; border-color: #555; color: #ccc; }
 .tag-pill.active { background: rgba(255,68,68,0.15); border-color: #ff4444; color: #ff6666; }
 
-.date { font-size: 11px; color: #555; margin-top: auto; padding-top: 4px; }
+.card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 4px; }
+.date { font-size: 11px; color: #555; }
+
+.status-dot {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+}
+.status-dot.unseen  { color: #666; background: #1e1e1e; border: 1px solid #333; }
+.status-dot.watched { color: #4a9eff; background: rgba(74,158,255,0.1); border: 1px solid rgba(74,158,255,0.3); }
+.status-dot.reviewed { color: #4caf50; background: rgba(76,175,80,0.1); border: 1px solid rgba(76,175,80,0.3); }
 </style>

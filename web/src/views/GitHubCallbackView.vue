@@ -26,10 +26,9 @@ onMounted(async () => {
   }
 
   try {
-    const response = await exchangeGitHubCode(code)
+    const response = await exchangeGitHubCode(code, state)
 
     if (response.success) {
-      localStorage.setItem('github_access_token', response.access_token)
       if (response.app_token) localStorage.setItem('github_app_token', response.app_token)
       auth.setGitHubUser({
         id: response.user.id,

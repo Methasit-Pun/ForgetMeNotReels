@@ -13,5 +13,14 @@ module Api
     config.load_defaults 7.1
     config.api_only = true
     config.time_zone = "UTC"
+
+    config.action_dispatch.default_headers = {
+      "X-Frame-Options"           => "DENY",
+      "X-Content-Type-Options"    => "nosniff",
+      "X-XSS-Protection"          => "0",
+      "Content-Security-Policy"   => "default-src 'none'",
+      "Referrer-Policy"           => "strict-origin-when-cross-origin",
+      "Permissions-Policy"        => "geolocation=(), camera=(), microphone=()"
+    }
   end
 end

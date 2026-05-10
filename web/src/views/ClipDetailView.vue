@@ -16,6 +16,19 @@
       <div class="notes-side">
         <h1 class="title">{{ clip.title || clip.url }}</h1>
 
+        <div class="status-row">
+          <span class="field-label" style="margin-bottom:0">Status</span>
+          <div class="status-btns">
+            <button
+              v-for="s in (['unseen', 'watched', 'reviewed'] as const)"
+              :key="s"
+              class="status-btn"
+              :class="[s, { active: currentStatus === s }]"
+              @click="setStatus(s)"
+            >{{ s }}</button>
+          </div>
+        </div>
+
         <div v-if="clip.ai_summary" class="ai-summary">
           <span class="field-label">AI summary</span>
           <p class="summary-text">{{ clip.ai_summary }}</p>
@@ -37,6 +50,22 @@
           <button @click="save" :disabled="saving" class="save-btn">{{ saving ? 'Saving…' : 'Save notes' }}</button>
           <button @click="deleteClip" class="delete-btn">Delete clip</button>
         </div>
+
+        <div class="draft-section">
+          <button @click="generateDraft" :disabled="drafting" class="draft-btn">
+            {{ drafting ? 'Fetching…' : '✦ Draft for IG / FB' }}
+          </button>
+          <div v-if="draft" class="draft-output">
+            <div class="draft-header">
+              <span class="field-label" style="margin-bottom:0">Caption draft</span>
+              <span class="char-count" :class="{ over: draft.char_count > draft.char_limit }">
+                {{ draft.char_count }} / {{ draft.char_limit }}
+              </span>
+            </div>
+            <textarea v-model="draft.caption" class="draft-textarea" rows="8" @input="updateCharCount" />
+            <button @click="copyCaption" class="copy-btn">{{ copied ? 'Copied!' : 'Copy caption' }}</button>
+          </div>
+        </div>
       </div>
     </div>
     </div>
@@ -47,6 +76,7 @@
 import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useClipStore } from '@/stores/clips'
+import type { DraftPost } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
@@ -57,15 +87,19 @@ const router    = useRouter()
 const store     = useClipStore()
 const tagStore  = useTagStore()
 
-const id         = computed(() => route.params.id as string)
-const clip       = computed(() => store.clips.find((c) => c.id === id.value))
-const notFound   = ref(false)
-const lessonEl   = ref<HTMLTextAreaElement | null>(null)
-const lesson     = ref('')
-const nextAction = ref('')
-const editTags   = ref<string[]>([])
-const newTag     = ref('')
-const saving     = ref(false)
+const id            = computed(() => route.params.id as string)
+const clip          = computed(() => store.clips.find((c) => c.id === id.value))
+const notFound      = ref(false)
+const lessonEl      = ref<HTMLTextAreaElement | null>(null)
+const lesson        = ref('')
+const nextAction    = ref('')
+const editTags      = ref<string[]>([])
+const newTag        = ref('')
+const saving        = ref(false)
+const currentStatus = ref<'unseen' | 'watched' | 'reviewed'>('unseen')
+const draft         = ref<DraftPost | null>(null)
+const drafting      = ref(false)
+const copied        = ref(false)
 
 // Tracks which tags were auto-generated vs manually added
 const autoTagSet       = ref<Set<string>>(new Set())
@@ -101,14 +135,20 @@ watch(lesson, (text) => {
 onMounted(async () => {
   const found = await store.fetchClip(id.value)
   if (!found) { notFound.value = true; return }
-  lesson.value     = found.lesson ?? ''
-  nextAction.value = found.next_action ?? ''
-  editTags.value   = [...found.tags]
+  lesson.value        = found.lesson ?? ''
+  nextAction.value    = found.next_action ?? ''
+  editTags.value      = [...found.tags]
+  currentStatus.value = found.status ?? 'unseen'
   await nextTick()
   growLesson()
   // Run once on mount in case lesson is already long
   applyAutoTags(lesson.value)
 })
+
+async function setStatus(s: 'unseen' | 'watched' | 'reviewed') {
+  currentStatus.value = s
+  await store.updateClip(id.value, { status: s })
+}
 
 function addTag() {
   const t = newTag.value.trim().toLowerCase()
@@ -139,6 +179,24 @@ async function deleteClip() {
   if (!confirm('Delete this clip?')) return
   await store.deleteClip(id.value)
   router.push('/clips')
+}
+
+async function generateDraft() {
+  drafting.value = true
+  draft.value = await store.draftPost(id.value)
+  drafting.value = false
+}
+
+function updateCharCount() {
+  if (!draft.value) return
+  draft.value.char_count = draft.value.caption.length
+}
+
+async function copyCaption() {
+  if (!draft.value) return
+  await navigator.clipboard.writeText(draft.value.caption)
+  copied.value = true
+  setTimeout(() => { copied.value = false }, 2000)
 }
 </script>
 
@@ -177,12 +235,80 @@ async function deleteClip() {
 .tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
 .tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-family: inherit; transition: border-color 0.15s; }
 .tag-input:focus { outline: none; border-color: #555; }
+.status-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.status-btns { display: flex; gap: 6px; }
+.status-btn {
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: capitalize;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid #333;
+  background: #1a1a1a;
+  color: #555;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.03em;
+}
+.status-btn:hover { border-color: #555; color: #aaa; }
+.status-btn.unseen.active   { color: #aaa; border-color: #555; background: #252525; }
+.status-btn.watched.active  { color: #4a9eff; border-color: rgba(74,158,255,0.4); background: rgba(74,158,255,0.1); }
+.status-btn.reviewed.active { color: #4caf50; border-color: rgba(76,175,80,0.4); background: rgba(76,175,80,0.1); }
+
 .actions { display: flex; gap: 12px; }
 .save-btn { background: #ff4444; color: #fff; border: none; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background 0.15s; }
 .save-btn:hover:not(:disabled) { background: #e03333; }
 .save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .delete-btn { background: none; border: 1px solid #555; color: #999; border-radius: 6px; padding: 10px 24px; cursor: pointer; font-size: 14px; transition: border-color 0.15s, color 0.15s; }
 .delete-btn:hover { border-color: #888; color: #ccc; }
+
+.draft-section { margin-top: 24px; border-top: 1px solid #222; padding-top: 20px; }
+.draft-btn {
+  background: none;
+  border: 1px solid #444;
+  color: #ccc;
+  border-radius: 6px;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.draft-btn:hover:not(:disabled) { border-color: #888; color: #fff; }
+.draft-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.draft-output { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.draft-header { display: flex; justify-content: space-between; align-items: center; }
+.char-count { font-size: 11px; color: #555; }
+.char-count.over { color: #ff4444; }
+.draft-textarea {
+  width: 100%;
+  background: #111;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 13px;
+  font-family: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.draft-textarea:focus { outline: none; border-color: #444; }
+.copy-btn {
+  align-self: flex-start;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  color: #aaa;
+  border-radius: 6px;
+  padding: 7px 18px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.copy-btn:hover { border-color: #555; color: #eee; }
 
 @media (max-width: 640px) {
   .detail-layout { grid-template-columns: 1fr; }

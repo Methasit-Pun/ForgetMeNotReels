@@ -1,106 +1,56 @@
-/**
- * GitHub OAuth Helper
- * Handles the custom GitHub OAuth flow without relying on Supabase
- */
-
-const GITHUB_CLIENT_ID = import.meta.env.VITE_GITHUB_CLIENT_ID || 'Ov23liRO6BQDpaslmkvj'
-const GITHUB_CALLBACK_URL = import.meta.env.VITE_GITHUB_CALLBACK_URL || `${window.location.origin}/auth/github/callback`
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000'
 
 /**
- * Generate GitHub OAuth authorization URL
- * @param scope - GitHub scopes to request (default: read:user,user:email)
- * @returns - Full GitHub authorization URL
+ * Initiate GitHub OAuth login.
+ * Fetches a signed state + auth URL from the backend (so the client ID never
+ * needs to be hardcoded here), stores state for CSRF validation, then redirects.
  */
-export function getGitHubAuthUrl(scope = 'read:user,user:email'): string {
-  const state = generateRandomState()
+export async function initiateGitHubLogin(): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/github`)
+  if (!response.ok) throw new Error('Failed to initiate GitHub login')
+  const { state, auth_url } = await response.json()
   sessionStorage.setItem('github_oauth_state', state)
-
-  const params = new URLSearchParams({
-    client_id: GITHUB_CLIENT_ID,
-    redirect_uri: GITHUB_CALLBACK_URL,
-    scope: scope,
-    state: state
-  })
-
-  return `https://github.com/login/oauth/authorize?${params.toString()}`
+  window.location.href = auth_url
 }
 
 /**
- * Initiate GitHub OAuth login flow
- * Redirects user to GitHub authorization page
- */
-export function initiateGitHubLogin(): void {
-  // Store state in session storage for validation
-  const state = generateRandomState()
-  sessionStorage.setItem('github_oauth_state', state)
-
-  const params = new URLSearchParams({
-    client_id: GITHUB_CLIENT_ID,
-    redirect_uri: GITHUB_CALLBACK_URL,
-    scope: 'read:user,user:email',
-    state: state,
-    allow_signup: 'true'
-  })
-
-  window.location.href = `https://github.com/login/oauth/authorize?${params.toString()}`
-}
-
-/**
- * Generate random state for CSRF protection
- * @returns - Random state string
- */
-function generateRandomState(): string {
-  const array = new Uint8Array(32)
-  crypto.getRandomValues(array)
-  return Array.from(array, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-/**
- * Parse the callback URL and extract the authorization code
- * @returns - Object with code and state
+ * Parse the callback URL and extract the authorization code, state, and error.
  */
 export function parseGitHubCallback(): { code: string | null; state: string | null; error: string | null } {
   const params = new URLSearchParams(window.location.search)
   return {
-    code: params.get('code'),
+    code:  params.get('code'),
     state: params.get('state'),
     error: params.get('error')
   }
 }
 
 /**
- * Validate the state parameter from GitHub callback
- * @param state - State from GitHub callback
- * @returns - True if state is valid, false otherwise
+ * Validate the state parameter from GitHub callback against sessionStorage.
+ * Clears the stored state regardless of outcome (one-time use).
  */
 export function validateGitHubState(state: string): boolean {
-  const storedState = sessionStorage.getItem('github_oauth_state')
+  const stored = sessionStorage.getItem('github_oauth_state')
   sessionStorage.removeItem('github_oauth_state')
-  return state === storedState
+  return state === stored
 }
 
 /**
- * Exchange GitHub authorization code for access token via backend
- * @param code - Authorization code from GitHub
- * @returns - Response with user info and access token
+ * Exchange the GitHub authorization code for an app JWT via the backend.
+ * Uses POST so the code never appears in URLs, logs, or Referer headers.
+ * The backend also validates the state HMAC server-side.
  */
-export async function exchangeGitHubCode(code: string) {
-  try {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000'
-    const response = await fetch(`${apiBaseUrl}/api/v1/auth/github/callback?code=${encodeURIComponent(code)}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    })
+export async function exchangeGitHubCode(code: string, state: string) {
+  const response = await fetch(`${API_BASE}/api/v1/auth/github/callback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, state })
+  })
 
-    if (!response.ok) {
-      const error = await response.json()
-      throw new Error(error.error_description || error.error || 'GitHub authentication failed')
-    }
-
-    return await response.json()
-  } catch (error) {
-    throw new Error(`Failed to authenticate with GitHub: ${error instanceof Error ? error.message : 'Unknown error'}`)
+  if (!response.ok) {
+    const error = await response.json()
+    throw new Error(error.error_description || error.error || 'GitHub authentication failed')
   }
+
+  return response.json()
 }

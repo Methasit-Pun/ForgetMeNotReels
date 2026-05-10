@@ -5,9 +5,28 @@ module Api
         clips = Clip.where(user_id: @current_user_id)
         tags_filter = Array(params[:tag]).flatten.select(&:present?)
         clips = clips.joins(:tags).where(tags: { name: tags_filter }).distinct if tags_filter.any?
-        clips = clips.where(platform: params[:platform])                if params[:platform].present?
-        clips = clips.where("title ILIKE ?", "%#{params[:q]}%")         if params[:q].present?
-        render json: clips.includes(:tags).map { |c| clip_json(c) }
+        clips = clips.where(platform: params[:platform]) if params[:platform].present?
+        clips = clips.where(status: params[:status])     if params[:status].present?
+        clips = clips.where(queued: true)                if params[:queued] == "true"
+        clips = clips.where("title ILIKE ?", "%#{params[:q]}%") if params[:q].present?
+
+        page     = [params.fetch(:page, 1).to_i, 1].max
+        per_page = [[params.fetch(:per_page, 20).to_i, 1].max, 100].min
+        total    = clips.count
+
+        clips = clips.order(created_at: :desc)
+                     .offset((page - 1) * per_page)
+                     .limit(per_page)
+
+        render json: {
+          clips: clips.includes(:tags).map { |c| clip_json(c) },
+          meta: {
+            total:    total,
+            page:     page,
+            per_page: per_page,
+            pages:    (total.to_f / per_page).ceil
+          }
+        }
       end
 
       def show
@@ -17,14 +36,20 @@ module Api
         render json: { error: "Not found" }, status: :not_found
       end
 
+      MAX_BULK_URLS = 50
+
       def bulk
-        urls    = Array(params[:urls])
+        urls = Array(params[:urls])
+        if urls.length > MAX_BULK_URLS
+          return render json: { error: "Too many URLs. Maximum is #{MAX_BULK_URLS} per request." },
+                        status: :unprocessable_entity
+        end
         user_id = @current_user_id
 
         results = urls.map do |url|
           Thread.new do
             existing = Clip.find_by(user_id: user_id, url: url)
-            next { saved: clip_json(existing) } if existing
+            next { duplicate: clip_json(existing) } if existing
 
             metadata = VideoMetadataService.fetch(url)
             clip = Clip.create(
@@ -43,8 +68,9 @@ module Api
         end.map(&:value)
 
         render json: {
-          saved:  results.filter_map { |r| r[:saved] },
-          failed: results.filter_map { |r| r[:failed] }
+          saved:      results.filter_map { |r| r[:saved] },
+          duplicates: results.filter_map { |r| r[:duplicate] },
+          failed:     results.filter_map { |r| r[:failed] }
         }
       end
 
@@ -53,10 +79,13 @@ module Api
         attrs = {}
         attrs[:lesson]      = params[:lesson]      if params.key?(:lesson)
         attrs[:next_action] = params[:next_action] if params.key?(:next_action)
+        attrs[:status]      = params[:status]      if params.key?(:status)
+        attrs[:queued]      = params[:queued]      if params.key?(:queued)
         clip.update!(attrs)
 
-        if params[:tags].present?
-          clip.tags = params[:tags].map { |name| Tag.find_or_create_by!(user_id: @current_user_id, name: name) }
+        if params.key?(:tags)
+          tag_names = Array(params[:tags]).map { |n| n.to_s.strip.downcase }.uniq.reject(&:empty?).first(20)
+          clip.tags = tag_names.map { |name| Tag.find_or_create_by!(user_id: @current_user_id, name: name) }
         end
 
         render json: clip_json(clip.reload)
@@ -67,6 +96,13 @@ module Api
       def destroy
         Clip.find_by!(id: params[:id], user_id: @current_user_id).destroy!
         head :no_content
+      rescue ActiveRecord::RecordNotFound
+        render json: { error: "Not found" }, status: :not_found
+      end
+
+      def draft_post
+        clip = Clip.includes(:tags).find_by!(id: params[:id], user_id: @current_user_id)
+        render json: DraftPostService.build(clip)
       rescue ActiveRecord::RecordNotFound
         render json: { error: "Not found" }, status: :not_found
       end
@@ -83,6 +119,8 @@ module Api
           lesson:        clip.lesson,
           next_action:   clip.next_action,
           ai_summary:    clip.ai_summary,
+          status:        clip.status,
+          queued:        clip.queued,
           tags:          clip.tags.map(&:name),
           created_at:    clip.created_at,
           updated_at:    clip.updated_at

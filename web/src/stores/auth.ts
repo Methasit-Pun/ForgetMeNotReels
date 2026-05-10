@@ -47,8 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function loginWithGitHub() {
-    // Use custom GitHub OAuth flow
-    initiateGitHubLogin()
+    await initiateGitHubLogin()
   }
 
   function logout() {

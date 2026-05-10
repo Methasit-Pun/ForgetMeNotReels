@@ -1,21 +1,40 @@
+require "uri"
+require "ipaddr"
+require "resolv"
+
 class VideoMetadataService
-  PLATFORM_PATTERNS = {
-    "youtube"   => /(?:youtube\.com|youtu\.be)/,
-    "tiktok"    => /tiktok\.com/,
-    "instagram" => /instagram\.com/,
-    "facebook"  => /facebook\.com/
+  # Match against the hostname only, not the full URL string.
+  PLATFORM_HOST_PATTERNS = {
+    "youtube"   => /\A(?:(?:www\.)?youtube\.com|youtu\.be)\z/i,
+    "tiktok"    => /\A(?:www\.)?tiktok\.com\z/i,
+    "instagram" => /\A(?:www\.)?instagram\.com\z/i,
+    "facebook"  => /\A(?:www\.)?facebook\.com\z/i
   }.freeze
+
+  PRIVATE_IP_RANGES = [
+    IPAddr.new("127.0.0.0/8"),
+    IPAddr.new("10.0.0.0/8"),
+    IPAddr.new("172.16.0.0/12"),
+    IPAddr.new("192.168.0.0/16"),
+    IPAddr.new("169.254.0.0/16"),
+    IPAddr.new("0.0.0.0/8"),
+    IPAddr.new("::1/128"),
+    IPAddr.new("fc00::/7")
+  ].freeze
+
+  BLOCKED_HOSTNAMES = /\A(localhost|ip6-localhost|ip6-loopback)\z/i
 
   # User-Agent used for og:image scraping fallback.
   SCRAPE_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)".freeze
 
-  def self.detect_platform(url)
-    PLATFORM_PATTERNS.each { |p, re| return p if url.match?(re) }
+  def self.detect_platform(host)
+    PLATFORM_HOST_PATTERNS.each { |p, re| return p if host.match?(re) }
     "other"
   end
 
   def self.fetch(url)
-    platform = detect_platform(url)
+    uri = parse_and_validate_url!(url)
+    platform = detect_platform(uri.host)
     metadata = case platform
                when "youtube"   then fetch_youtube(url)
                when "tiktok"    then fetch_oembed("https://www.tiktok.com/oembed", url)
@@ -24,6 +43,46 @@ class VideoMetadataService
                else {}
                end
     metadata.merge(platform: platform)
+  end
+
+  # Fetches a description/caption string suitable for use as draft post content.
+  # Returns nil when no API keys are configured or the platform is unsupported.
+  def self.fetch_description(url)
+    uri = parse_and_validate_url!(url)
+    platform = detect_platform(uri.host)
+    case platform
+    when "youtube"   then fetch_youtube_description(url)
+    when "instagram" then fetch_instagram_caption(url)
+    when "facebook"  then fetch_facebook_description(url)
+    end
+  rescue StandardError
+    nil
+  end
+
+  private_class_method def self.parse_and_validate_url!(url)
+    uri = URI.parse(url)
+    raise ArgumentError, "URL must use http or https" unless %w[http https].include?(uri.scheme)
+    raise ArgumentError, "URL is missing a host" if uri.host.blank?
+    raise ArgumentError, "Host not allowed" if uri.host.match?(BLOCKED_HOSTNAMES)
+
+    begin
+      ip = IPAddr.new(uri.host)
+      raise ArgumentError, "Private/reserved IP not allowed" if PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+    rescue IPAddr::InvalidAddressError
+      # hostname — resolve all IPs and check each to prevent DNS rebinding
+      addresses = Resolv.getaddresses(uri.host)
+      raise ArgumentError, "Could not resolve host" if addresses.empty?
+      addresses.each do |addr|
+        resolved = IPAddr.new(addr)
+        raise ArgumentError, "Private/reserved IP not allowed" if PRIVATE_IP_RANGES.any? { |r| r.include?(resolved) }
+      rescue IPAddr::InvalidAddressError
+        next
+      end
+    end
+
+    uri
+  rescue URI::InvalidURIError
+    raise ArgumentError, "Invalid URL"
   end
 
   private_class_method def self.fetch_youtube(url)
@@ -94,22 +153,106 @@ class VideoMetadataService
     {}
   end
 
+  ALLOWED_THUMBNAIL_SCHEMES = %w[http https].freeze
+  MAX_REDIRECTS = 5
+
   # Extracts og:image from page HTML. Works for public Facebook/Instagram pages.
   # Returns {} silently on any error so callers always get a safe hash.
   private_class_method def self.fetch_og_image(url)
-    response = HTTParty.get(
-      url,
-      headers: { "User-Agent" => SCRAPE_UA },
-      follow_redirects: true,
-      timeout: 5
-    )
-    return {} unless response.success?
+    current_url = url
+    MAX_REDIRECTS.times do
+      response = HTTParty.get(
+        current_url,
+        headers: { "User-Agent" => SCRAPE_UA },
+        follow_redirects: false,
+        timeout: 5
+      )
 
-    html = response.body.to_s
-    thumbnail = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)&.captures&.first ||
-                html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)&.captures&.first
-    thumbnail.present? ? { thumbnail_url: thumbnail } : {}
+      if response.redirection?
+        location = response.headers["location"].to_s
+        # Resolve relative redirects against the current URL
+        redirect_uri = URI.join(current_url, location)
+        parse_and_validate_url!(redirect_uri.to_s)
+        current_url = redirect_uri.to_s
+        next
+      end
+
+      return {} unless response.success?
+
+      html = response.body.to_s
+      thumbnail = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)&.captures&.first ||
+                  html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)&.captures&.first
+
+      return {} unless thumbnail.present?
+      return {} unless safe_thumbnail_url?(thumbnail)
+
+      return { thumbnail_url: thumbnail }
+    end
+    {}
   rescue StandardError
     {}
+  end
+
+  private_class_method def self.fetch_youtube_description(url)
+    return nil unless ENV["YOUTUBE_API_KEY"].present?
+
+    video_id = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)&.captures&.first
+    return nil unless video_id
+
+    response = HTTParty.get(
+      "https://www.googleapis.com/youtube/v3/videos",
+      query: { id: video_id, key: ENV["YOUTUBE_API_KEY"], part: "snippet" }
+    )
+    response.parsed_response.dig("items", 0, "snippet", "description").presence
+  rescue StandardError
+    nil
+  end
+
+  private_class_method def self.fetch_instagram_caption(url)
+    token = ENV["FACEBOOK_ACCESS_TOKEN"]
+    return nil unless token.present?
+
+    response = HTTParty.get(
+      "https://graph.facebook.com/v18.0/instagram_oembed",
+      query: { url: url, access_token: token }
+    )
+    return nil unless response.success?
+
+    response.parsed_response["title"].presence
+  rescue StandardError
+    nil
+  end
+
+  private_class_method def self.fetch_facebook_description(url)
+    token = ENV["FACEBOOK_ACCESS_TOKEN"]
+    return nil unless token.present?
+
+    response = HTTParty.get(
+      "https://graph.facebook.com/v18.0/oembed_video",
+      query: { url: url, access_token: token }
+    )
+    return nil unless response.success?
+
+    response.parsed_response["title"].presence
+  rescue StandardError
+    nil
+  end
+
+  # Validates that a thumbnail URL uses an allowed scheme and does not point to a private host.
+  private_class_method def self.safe_thumbnail_url?(url)
+    uri = URI.parse(url)
+    return false unless ALLOWED_THUMBNAIL_SCHEMES.include?(uri.scheme)
+    return false if uri.host.blank? || uri.host.match?(BLOCKED_HOSTNAMES)
+
+    begin
+      ip = IPAddr.new(uri.host)
+      return false if PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+    rescue IPAddr::InvalidAddressError
+      # hostname — acceptable
+    end
+
+    true
+  rescue URI::InvalidURIError
+    false
   end
 end
