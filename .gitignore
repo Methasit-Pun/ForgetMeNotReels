@@ -58,3 +58,10 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+# ── Internal tooling (AI brainstorm / Superpowers) ────────────
+.superpowers/
+docs/superpowers/
+
+# ── Orphaned lock files ───────────────────────────────────────
+/package-lock.json
