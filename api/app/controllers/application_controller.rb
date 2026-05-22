@@ -42,6 +42,10 @@ class ApplicationController < ActionController::API
       token, ENV["SECRET_KEY_BASE"], true,
       algorithms: ["HS256"]
     ).first
+
+    # Ensure this token was actually issued for a GitHub user
+    raise JWT::DecodeError, "Invalid token subject" unless payload["sub"]&.start_with?("github:")
+
     @current_user_id = payload["sub"]
   rescue JWT::DecodeError
     render_unauthorized

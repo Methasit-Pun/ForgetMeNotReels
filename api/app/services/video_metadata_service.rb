@@ -66,23 +66,27 @@ class VideoMetadataService
     raise ArgumentError, "Host not allowed" if uri.host.match?(BLOCKED_HOSTNAMES)
 
     begin
-      ip = IPAddr.new(uri.host)
-      raise ArgumentError, "Private/reserved IP not allowed" if PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+      raise ArgumentError, "Private/reserved IP not allowed" if private_ip?(uri.host)
     rescue IPAddr::InvalidAddressError
       # hostname — resolve all IPs and check each to prevent DNS rebinding
       addresses = Resolv.getaddresses(uri.host)
       raise ArgumentError, "Could not resolve host" if addresses.empty?
       addresses.each do |addr|
-        resolved = IPAddr.new(addr)
-        raise ArgumentError, "Private/reserved IP not allowed" if PRIVATE_IP_RANGES.any? { |r| r.include?(resolved) }
-      rescue IPAddr::InvalidAddressError
-        next
+        raise ArgumentError, "Private/reserved IP not allowed" if private_ip?(addr)
       end
     end
 
     uri
   rescue URI::InvalidURIError
     raise ArgumentError, "Invalid URL"
+  end
+
+  # Returns true if the given host/IP is in a private or reserved range.
+  private_class_method def self.private_ip?(host)
+    ip = IPAddr.new(host)
+    PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+  rescue IPAddr::InvalidAddressError
+    false
   end
 
   private_class_method def self.fetch_youtube(url)
@@ -245,10 +249,16 @@ class VideoMetadataService
     return false if uri.host.blank? || uri.host.match?(BLOCKED_HOSTNAMES)
 
     begin
-      ip = IPAddr.new(uri.host)
-      return false if PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+      return false if private_ip?(uri.host)
     rescue IPAddr::InvalidAddressError
-      # hostname — acceptable
+      # hostname — resolve all IPs and check each
+      begin
+        addresses = Resolv.getaddresses(uri.host)
+        return false if addresses.empty?
+        return false if addresses.any? { |addr| private_ip?(addr) }
+      rescue StandardError
+        return false
+      end
     end
 
     true

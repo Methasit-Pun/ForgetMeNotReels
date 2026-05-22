@@ -9,6 +9,11 @@ export async function initiateGitHubLogin(): Promise<void> {
   const response = await fetch(`${API_BASE}/api/v1/auth/github`)
   if (!response.ok) throw new Error('Failed to initiate GitHub login')
   const { state, auth_url } = await response.json()
+  
+  if (!auth_url || !auth_url.startsWith('https://github.com/')) {
+    throw new Error('Invalid or unsafe auth URL returned from backend')
+  }
+
   sessionStorage.setItem('github_oauth_state', state)
   window.location.href = auth_url
 }

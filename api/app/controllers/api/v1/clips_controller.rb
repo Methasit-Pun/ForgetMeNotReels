@@ -60,8 +60,11 @@ module Api
               thumbnail_url: metadata[:thumbnail_url]
             )
             clip.persisted? ? { saved: clip_json(clip) } : { failed: { url: url, reason: clip.errors.full_messages.join(", ") } }
-          rescue StandardError => e
+          rescue ArgumentError => e
             { failed: { url: url, reason: e.message } }
+          rescue StandardError => e
+            Rails.logger.error "Bulk import error for #{url}: #{e.message}"
+            { failed: { url: url, reason: "Internal error" } }
           ensure
             ActiveRecord::Base.connection_pool.release_connection
           end
@@ -80,7 +83,7 @@ module Api
         attrs[:lesson]      = params[:lesson]      if params.key?(:lesson)
         attrs[:next_action] = params[:next_action] if params.key?(:next_action)
         attrs[:status]      = params[:status]      if params.key?(:status)
-        attrs[:queued]      = params[:queued]      if params.key?(:queued)
+        attrs[:queued]      = ActiveModel::Type::Boolean.new.cast(params[:queued]) if params.key?(:queued)
         clip.update!(attrs)
 
         if params.key?(:tags)

@@ -33,9 +33,18 @@ module Api
         error = params[:error]
 
         if error.present?
+          # Prevent reflection of arbitrary error descriptions from GitHub
+          allowed_errors = [
+            "The code passed is incorrect or expired.",
+            "Redirect URI mismatch.",
+            "The permission 'user:email' is required."
+          ]
+          error_desc = params[:error_description]
+          safe_error_desc = allowed_errors.include?(error_desc) ? error_desc : "GitHub authorization failed"
+
           return render json: {
             error: "GitHub authorization failed",
-            error_description: params[:error_description]
+            error_description: safe_error_desc
           }, status: :unauthorized
         end
 
@@ -107,10 +116,20 @@ module Api
         )
 
         result = JSON.parse(http.request(req).body, symbolize_names: true)
-        result[:error] ? { error: result[:error], error_description: result[:error_description] }
-                       : { access_token: result[:access_token], token_type: result[:token_type], scope: result[:scope] }
+        if result[:error]
+          allowed_errors = [
+            "The code passed is incorrect or expired.",
+            "Redirect URI mismatch."
+          ]
+          error_desc = result[:error_description]
+          safe_error_desc = allowed_errors.include?(error_desc) ? error_desc : "OAuth exchange failed"
+          { error: result[:error], error_description: safe_error_desc }
+        else
+          { access_token: result[:access_token], token_type: result[:token_type], scope: result[:scope] }
+        end
       rescue StandardError => e
-        { error: "Failed to exchange code for token", error_description: e.message }
+        Rails.logger.error "GitHub OAuth error: #{e.message}"
+        { error: "Failed to exchange code for token", error_description: "OAuth exchange failed" }
       end
 
       def fetch_user_info(access_token)
@@ -125,10 +144,15 @@ module Api
 
         response = http.request(req)
         result   = JSON.parse(response.body, symbolize_names: true)
-        response.code.to_i >= 400 ? { error: "Failed to fetch user info", error_description: result[:message] }
-                                  : result
+        
+        if response.code.to_i >= 400
+          { error: "Failed to fetch user info", error_description: "Could not retrieve GitHub profile" }
+        else
+          result
+        end
       rescue StandardError => e
-        { error: "Failed to fetch user info", error_description: e.message }
+        Rails.logger.error "GitHub user info error: #{e.message}"
+        { error: "Failed to fetch user info", error_description: "Could not retrieve GitHub profile" }
       end
     end
   end
