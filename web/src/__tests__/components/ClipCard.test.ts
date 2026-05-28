@@ -1,8 +1,16 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import ClipCard from '@/components/ClipCard.vue'
 import type { Clip } from '@/stores/clips'
+
+vi.mock('@/stores/clips', () => ({
+  useClipStore: () => ({
+    isLiked: () => false,
+    toggleLike: vi.fn(),
+    toggleQueued: vi.fn(),
+  })
+}))
 
 const router = createRouter({
   history: createMemoryHistory(),

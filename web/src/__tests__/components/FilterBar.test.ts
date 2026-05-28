@@ -13,7 +13,7 @@ const tags: Tag[] = [
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/:p(.*)', component: { template: '<div />' } }]
+    routes: [{ path: '/', component: { template: '<div />' } }]
   })
 }
 
@@ -35,6 +35,7 @@ describe('FilterBar', () => {
   it('pushes q to route query when typing in search', async () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
+    await router.isReady()
     await wrapper.find('input[type="search"]').setValue('hello')
     await flushPromises()
     expect(router.currentRoute.value.query.q).toBe('hello')
@@ -43,6 +44,7 @@ describe('FilterBar', () => {
   it('pushes platform to route query on select change', async () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
+    await router.isReady()
     await wrapper.find('select').setValue('youtube')
     await flushPromises()
     expect(router.currentRoute.value.query.platform).toBe('youtube')
@@ -51,6 +53,7 @@ describe('FilterBar', () => {
   it('activates a tag button on click and pushes tag to route', async () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags }, global: { plugins: [router] } })
+    await router.isReady()
     const btn = wrapper.findAll('.tag-btn')[0] // 'vue'
     await btn.trigger('click')
     await flushPromises()
@@ -61,6 +64,7 @@ describe('FilterBar', () => {
   it('deactivates a tag on second click and removes it from route query', async () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags }, global: { plugins: [router] } })
+    await router.isReady()
     const btn = wrapper.findAll('.tag-btn')[0]
     await btn.trigger('click')
     await flushPromises()
