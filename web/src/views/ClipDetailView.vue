@@ -17,7 +17,7 @@
         <h1 class="title">{{ clip.title || clip.url }}</h1>
 
         <div class="status-row">
-          <span class="field-label" style="margin-bottom:0">Status</span>
+          <span class="field-label field-label--inline">Status</span>
           <div class="status-btns">
             <button
               v-for="s in (['unseen', 'watched', 'reviewed'] as const)"
@@ -57,7 +57,7 @@
           </button>
           <div v-if="draft" class="draft-output">
             <div class="draft-header">
-              <span class="field-label" style="margin-bottom:0">Caption draft</span>
+              <span class="field-label field-label--inline">Caption draft</span>
               <span class="char-count" :class="{ over: draft.char_count > draft.char_limit }">
                 {{ draft.char_count }} / {{ draft.char_limit }}
               </span>
@@ -170,9 +170,12 @@ function removeTag(name: string) {
 
 async function save() {
   saving.value = true
-  await store.updateClip(id.value, { lesson: lesson.value, next_action: nextAction.value, tags: editTags.value })
-  await tagStore.fetchTags()
-  saving.value = false
+  try {
+    await store.updateClip(id.value, { lesson: lesson.value, next_action: nextAction.value, tags: editTags.value })
+    await tagStore.fetchTags()
+  } finally {
+    saving.value = false
+  }
 }
 
 async function deleteClip() {
@@ -183,8 +186,11 @@ async function deleteClip() {
 
 async function generateDraft() {
   drafting.value = true
-  draft.value = await store.draftPost(id.value)
-  drafting.value = false
+  try {
+    draft.value = await store.draftPost(id.value)
+  } finally {
+    drafting.value = false
+  }
 }
 
 function updateCharCount() {
@@ -220,7 +226,6 @@ async function copyCaption() {
 .state-msg { color: #555; margin-top: 48px; text-align: center; }
 .detail-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; margin-top: 24px; }
 .thumbnail { width: 100%; border-radius: 8px; aspect-ratio: 16/9; object-fit: cover; }
-.thumbnail-placeholder { aspect-ratio: 16/9; background: #1a1a1a; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
 .platform-badge-row { margin-top: 8px; display: block; }
 .watch-link { display: inline-block; margin-top: 10px; color: #ff4444; font-size: 13px; text-decoration: none; }
 .watch-link:hover { text-decoration: underline; }
@@ -228,6 +233,7 @@ async function copyCaption() {
 .ai-summary { background: #1a1a1a; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
 .summary-text { font-size: 13px; color: #bbb; line-height: 1.6; margin-top: 6px; }
 .field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.field-label--inline { margin-bottom: 0; }
 .field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: none; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; overflow: hidden; }
 .lesson-input { min-height: 220px; }
 .field-input:focus { outline: none; border-color: #555; }

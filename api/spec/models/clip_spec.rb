@@ -81,8 +81,8 @@ RSpec.describe Clip, type: :model do
   end
 
   describe "PLATFORMS constant" do
-    it "includes youtube, instagram, facebook, and other" do
-      expect(Clip::PLATFORMS).to match_array(%w[youtube instagram facebook other])
+    it "includes all supported platforms" do
+      expect(Clip::PLATFORMS).to match_array(%w[youtube tiktok instagram facebook other])
     end
   end
 end

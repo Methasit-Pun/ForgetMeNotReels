@@ -45,15 +45,17 @@ async function handleSubmit() {
   const urls = rawUrls.value.split('\n').map((u) => u.trim()).filter(Boolean)
   if (!urls.length) return
   loading.value = true
-  result.value = await store.bulkSave(urls)
-  loading.value = false
-  if (!result.value.failed.length) {
-    rawUrls.value = ''
-    const allClips = [...result.value.saved, ...result.value.duplicates]
-    if (urls.length === 1 && allClips.length === 1) {
-      router.push(`/clips/${allClips[0].id}`)
-      return
+  try {
+    result.value = await store.bulkSave(urls)
+    if (!result.value.failed.length) {
+      rawUrls.value = ''
+      const allClips = [...result.value.saved, ...result.value.duplicates]
+      if (urls.length === 1 && allClips.length === 1) {
+        router.push(`/clips/${allClips[0].id}`)
+      }
     }
+  } finally {
+    loading.value = false
   }
 }
 </script>

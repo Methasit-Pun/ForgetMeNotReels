@@ -75,7 +75,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
       create(:clip, user_id: other_user_id)
       get "/api/v1/clips", headers: headers
       json = JSON.parse(response.body)
-      expect(json.length).to eq(1)
+      expect(json["clips"].length).to eq(1)
     end
 
     it "filters by platform" do
@@ -84,8 +84,8 @@ RSpec.describe "Api::V1::Clips", type: :request do
              url: "https://www.instagram.com/reel/DTiyexWAMpY/?hl=th")
       get "/api/v1/clips", params: { platform: "youtube" }, headers: headers
       json = JSON.parse(response.body)
-      expect(json.length).to eq(1)
-      expect(json[0]["platform"]).to eq("youtube")
+      expect(json["clips"].length).to eq(1)
+      expect(json["clips"][0]["platform"]).to eq("youtube")
     end
 
     it "filters by search query on title" do
@@ -93,18 +93,18 @@ RSpec.describe "Api::V1::Clips", type: :request do
       create(:clip, user_id: user_id, title: "Morning Routine", url: "https://youtu.be/xyz")
       get "/api/v1/clips", params: { q: "focus" }, headers: headers
       json = JSON.parse(response.body)
-      expect(json.length).to eq(1)
+      expect(json["clips"].length).to eq(1)
     end
 
     it "filters by tag name" do
-      tagged_clip   = create(:clip, user_id: user_id, url: "https://youtu.be/tagged01")
-      untagged_clip = create(:clip, user_id: user_id, url: "https://youtu.be/untagd01")
+      tagged_clip = create(:clip, user_id: user_id, url: "https://youtu.be/tagged01")
+      create(:clip, user_id: user_id, url: "https://youtu.be/untagd01")
       tag = create(:tag, user_id: user_id, name: "productivity")
       tagged_clip.tags << tag
       get "/api/v1/clips", params: { tag: "productivity" }, headers: headers
       json = JSON.parse(response.body)
-      expect(json.length).to eq(1)
-      expect(json[0]["id"]).to eq(tagged_clip.id)
+      expect(json["clips"].length).to eq(1)
+      expect(json["clips"][0]["id"]).to eq(tagged_clip.id)
     end
   end
 

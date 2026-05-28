@@ -17,8 +17,8 @@ describe('clipStore', () => {
   })
 
   it('bulkSave updates clips with saved results', async () => {
-    const saved = [{ id: '1', url: 'https://youtu.be/abc', platform: 'youtube', title: 'Test', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, created_at: '', updated_at: '' }]
-    mockApi.post.mockResolvedValue({ data: { saved, failed: [] } })
+    const saved = [{ id: '1', url: 'https://youtu.be/abc', platform: 'youtube', title: 'Test', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }]
+    mockApi.post.mockResolvedValue({ data: { saved, duplicates: [], failed: [] } })
     const store = useClipStore()
     const result = await store.bulkSave(['https://youtu.be/abc'])
     expect(store.clips).toHaveLength(1)
@@ -26,7 +26,7 @@ describe('clipStore', () => {
   })
 
   it('bulkSave surfaces failed URLs', async () => {
-    mockApi.post.mockResolvedValue({ data: { saved: [], failed: [{ url: 'bad', reason: 'invalid' }] } })
+    mockApi.post.mockResolvedValue({ data: { saved: [], duplicates: [], failed: [{ url: 'bad', reason: 'invalid' }] } })
     const store = useClipStore()
     const result = await store.bulkSave(['bad'])
     expect(result.failed).toHaveLength(1)
@@ -34,8 +34,8 @@ describe('clipStore', () => {
   })
 
   it('fetchClips populates clips', async () => {
-    const clips = [{ id: '1', url: 'https://youtu.be/abc', platform: 'youtube', title: 'Test', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, created_at: '', updated_at: '' }]
-    mockApi.get.mockResolvedValue({ data: clips })
+    const clips = [{ id: '1', url: 'https://youtu.be/abc', platform: 'youtube', title: 'Test', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }]
+    mockApi.get.mockResolvedValue({ data: { clips, meta: { total: 1, page: 1, per_page: 20, pages: 1 } } })
     const store = useClipStore()
     await store.fetchClips()
     expect(store.clips).toEqual(clips)
@@ -44,7 +44,7 @@ describe('clipStore', () => {
   it('deleteClip removes clip from state', async () => {
     mockApi.delete.mockResolvedValue({})
     const store = useClipStore()
-    store.clips = [{ id: '1', url: 'u', platform: 'youtube', title: 't', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, created_at: '', updated_at: '' }]
+    store.clips = [{ id: '1', url: 'u', platform: 'youtube', title: 't', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }]
     await store.deleteClip('1')
     expect(store.clips).toHaveLength(0)
   })
@@ -61,6 +61,8 @@ describe('clipStore.searchClips', () => {
       lesson: overrides.lesson ?? null,
       next_action: overrides.next_action ?? null,
       ai_summary: null,
+      status: 'unseen' as const,
+      queued: false,
       tags: overrides.tags ?? [],
       created_at: '',
       updated_at: '',

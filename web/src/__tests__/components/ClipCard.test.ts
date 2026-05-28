@@ -21,6 +21,8 @@ const baseClip: Clip = {
   lesson: 'Key lesson here',
   next_action: null,
   ai_summary: null,
+  status: 'unseen',
+  queued: false,
   tags: ['react', 'testing'],
   created_at: '2026-01-15T10:00:00Z',
   updated_at: '2026-01-15T10:00:00Z'
@@ -57,13 +59,14 @@ describe('ClipCard', () => {
     expect(img.attributes('src')).toBe('https://img.example.com/thumb.jpg')
   })
 
-  it('shows placeholder when no thumbnail_url', () => {
+  it('falls back to blank_video.jpeg when thumbnail_url is null', () => {
     const wrapper = mount(ClipCard, {
       props: { clip: baseClip },
       global: { plugins: [router] }
     })
-    expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('.thumbnail-placeholder').exists()).toBe(true)
+    const img = wrapper.find('img')
+    expect(img.exists()).toBe(true)
+    expect(img.attributes('src')).toBe('/blank_video.jpeg')
   })
 
   it('renders all tags', () => {

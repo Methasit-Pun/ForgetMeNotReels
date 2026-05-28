@@ -49,7 +49,7 @@ describe('GraphView', () => {
   })
 
   it('shows empty state when clips array is empty after load', async () => {
-    mockApi.get.mockResolvedValue({ data: [] })
+    mockApi.get.mockResolvedValue({ data: { clips: [], meta: { total: 0, page: 1, per_page: 20, pages: 0 } } })
     const wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
     await new Promise(r => setTimeout(r, 0)) // flush microtasks
     await wrapper.vm.$nextTick()
@@ -57,9 +57,9 @@ describe('GraphView', () => {
   })
 
   it('renders graph canvas when clips are present', async () => {
-    mockApi.get.mockResolvedValue({ data: [
-      { id: '1', url: 'https://youtu.be/a', platform: 'youtube', title: 'A', tags: ['vue'], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, created_at: '', updated_at: '' }
-    ]})
+    mockApi.get.mockResolvedValue({ data: { clips: [
+      { id: '1', url: 'https://youtu.be/a', platform: 'youtube', title: 'A', tags: ['vue'], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }
+    ], meta: { total: 1, page: 1, per_page: 20, pages: 1 } } })
     const wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
     await new Promise(r => setTimeout(r, 0))
     await wrapper.vm.$nextTick()

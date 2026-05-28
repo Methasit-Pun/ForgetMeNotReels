@@ -21,7 +21,7 @@ describe('BulkImportForm', () => {
   })
 
   it('calls bulkSave with split URLs on submit', async () => {
-    mockBulkSave.mockResolvedValue({ saved: [], failed: [] })
+    mockBulkSave.mockResolvedValue({ saved: [], duplicates: [], failed: [] })
     const wrapper = mount(BulkImportForm)
     await wrapper.find('textarea').setValue('https://youtu.be/a\nhttps://youtu.be/b')
     await wrapper.find('form').trigger('submit')
@@ -30,7 +30,8 @@ describe('BulkImportForm', () => {
 
   it('shows saved and failed counts after submit', async () => {
     mockBulkSave.mockResolvedValue({
-      saved: [{ id: '1', url: 'u', platform: 'youtube', title: 't', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, created_at: '', updated_at: '' }],
+      saved: [{ id: '1', url: 'u', platform: 'youtube', title: 't', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }],
+      duplicates: [],
       failed: [{ url: 'bad', reason: 'invalid' }]
     })
     const wrapper = mount(BulkImportForm)

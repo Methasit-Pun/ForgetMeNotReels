@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_05_01_000003) do
+ActiveRecord::Schema[7.2].define(version: 2026_05_14_000003) do
   create_schema "auth"
   create_schema "extensions"
   create_schema "graphql"
@@ -41,9 +41,11 @@ ActiveRecord::Schema[7.2].define(version: 2026_05_01_000003) do
     t.string "platform", default: "other", null: false
     t.text "title"
     t.text "thumbnail_url"
-    t.text "lesson" 
+    t.text "lesson"
     t.text "next_action"
     t.text "ai_summary"
+    t.string "status", default: "unseen", null: false
+    t.boolean "queued", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "url"], name: "index_clips_on_user_id_and_url", unique: true
@@ -52,7 +54,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_05_01_000003) do
 
   create_table "tags", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "user_id", null: false
-    t.string "name", null: false
+    t.string "name", limit: 50, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id", "name"], name: "index_tags_on_user_id_and_name", unique: true

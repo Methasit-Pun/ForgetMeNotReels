@@ -110,7 +110,6 @@ function formatDate(iso: string) {
 
 .thumbnail { position: relative; }
 .thumbnail img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
-.thumbnail-placeholder { aspect-ratio: 16/9; background: #2a2a2a; display: flex; align-items: center; justify-content: center; }
 .thumbnail-badge { position: absolute; bottom: 8px; left: 8px; }
 
 .queue-btn {
