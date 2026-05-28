@@ -9,6 +9,12 @@ module Api
 
       STATE_TTL = 600 # 10 minutes
 
+      GITHUB_ALLOWED_ERROR_DESCRIPTIONS = [
+        "The code passed is incorrect or expired.",
+        "Redirect URI mismatch.",
+        "The permission 'user:email' is required."
+      ].freeze
+
       # GET /api/v1/auth/github
       # Generates a signed state token and returns the GitHub OAuth URL.
       # Frontend must redirect the user to auth_url and store state for validation.
@@ -33,14 +39,8 @@ module Api
         error = params[:error]
 
         if error.present?
-          # Prevent reflection of arbitrary error descriptions from GitHub
-          allowed_errors = [
-            "The code passed is incorrect or expired.",
-            "Redirect URI mismatch.",
-            "The permission 'user:email' is required."
-          ]
           error_desc = params[:error_description]
-          safe_error_desc = allowed_errors.include?(error_desc) ? error_desc : "GitHub authorization failed"
+          safe_error_desc = GITHUB_ALLOWED_ERROR_DESCRIPTIONS.include?(error_desc) ? error_desc : "GitHub authorization failed"
 
           return render json: {
             error: "GitHub authorization failed",
@@ -117,12 +117,8 @@ module Api
 
         result = JSON.parse(http.request(req).body, symbolize_names: true)
         if result[:error]
-          allowed_errors = [
-            "The code passed is incorrect or expired.",
-            "Redirect URI mismatch."
-          ]
           error_desc = result[:error_description]
-          safe_error_desc = allowed_errors.include?(error_desc) ? error_desc : "OAuth exchange failed"
+          safe_error_desc = GITHUB_ALLOWED_ERROR_DESCRIPTIONS.include?(error_desc) ? error_desc : "OAuth exchange failed"
           { error: result[:error], error_description: safe_error_desc }
         else
           { access_token: result[:access_token], token_type: result[:token_type], scope: result[:scope] }

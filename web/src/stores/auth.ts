@@ -64,7 +64,7 @@ export const useAuthStore = defineStore('auth', () => {
       const { data } = await supabase.auth.getSession()
       user.value = data.session?.user ?? null
     } catch (e) {
-      console.warn('[auth] supabase.getSession failed (GitHub users unaffected):', e)
+      if (import.meta.env.DEV) console.warn('[auth] supabase.getSession failed (GitHub users unaffected):', e)
     }
 
     supabase.auth.onAuthStateChange((_event, session) => {

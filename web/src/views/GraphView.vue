@@ -161,6 +161,7 @@ import AppHeader from '@/components/AppHeader.vue'
 import { useClipStore } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphNode } from '@/lib/buildGraphData'
+import { PLATFORM_COLORS, platformColor } from '@/lib/platform'
 
 const router = useRouter()
 const clipStore = useClipStore()
@@ -191,18 +192,6 @@ const selectedClip = computed(() =>
     ? clipStore.clips.find(c => c.id === selectedNode.value!.clipId) ?? null
     : null
 )
-
-const PLATFORM_COLORS: Record<string, string> = {
-  youtube:   '#FF0000',
-  facebook:  '#1877F2',
-  instagram: '#E1306C',
-  tiktok:    '#69C9D0',
-  other:     '#888888',
-}
-
-function platformColor(platform: string | undefined): string {
-  return PLATFORM_COLORS[platform ?? 'other'] ?? PLATFORM_COLORS.other
-}
 
 function tagColor(count: number): string {
   const l = Math.min(35 + count * 8, 75)

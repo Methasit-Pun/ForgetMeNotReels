@@ -32,6 +32,11 @@ export interface BulkResult {
   failed: { url: string; reason: string }[]
 }
 
+export interface ClipsPage {
+  clips: Clip[]
+  meta: { total: number; page: number; per_page: number; pages: number }
+}
+
 export interface SearchResult {
   clip: Clip
   score: number
@@ -56,7 +61,7 @@ export const useClipStore = defineStore('clips', () => {
   async function fetchClips(filters: Record<string, string | string[]> = {}) {
     loading.value = true
     try {
-      const { data } = await api.get<{ clips: Clip[]; meta: { total: number; page: number; per_page: number; pages: number } }>('/api/v1/clips', { params: filters })
+      const { data } = await api.get<ClipsPage>('/api/v1/clips', { params: filters })
       clips.value = data.clips
     } finally {
       loading.value = false

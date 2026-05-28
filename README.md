@@ -2,6 +2,12 @@
 
 Never lose a useful video again.
 
+![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vue.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Rails 7](https://img.shields.io/badge/Rails-7-cc0000?logo=ruby-on-rails&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Auth-3ecf8e?logo=supabase&logoColor=white)
+![Deployed on Vercel](https://img.shields.io/badge/Deployed-Vercel-black?logo=vercel&logoColor=white)
+
 ## What it does
 
 ### Clip Management
@@ -63,4 +69,4 @@ npm run dev
 Both `/api` and `/web` deploy as separate Vercel projects pointing at this repo.
 Set **Root Directory** to `api` or `web` in the Vercel project settings.
 
-See `docs/superpowers/specs/2026-05-01-forgetmenotreels-redesign.md` for full architecture details.
+See [design/README.md](design/README.md) for the full design system and component docs.
