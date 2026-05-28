@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import FilterBar from '@/components/FilterBar.vue'
 import type { Tag } from '@/stores/tags'
@@ -36,6 +36,7 @@ describe('FilterBar', () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
     await wrapper.find('input[type="search"]').setValue('hello')
+    await flushPromises()
     expect(router.currentRoute.value.query.q).toBe('hello')
   })
 
@@ -43,6 +44,7 @@ describe('FilterBar', () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
     await wrapper.find('select').setValue('youtube')
+    await flushPromises()
     expect(router.currentRoute.value.query.platform).toBe('youtube')
   })
 
@@ -51,6 +53,7 @@ describe('FilterBar', () => {
     const wrapper = mount(FilterBar, { props: { tags }, global: { plugins: [router] } })
     const btn = wrapper.findAll('.tag-btn')[0] // 'vue'
     await btn.trigger('click')
+    await flushPromises()
     expect(btn.classes()).toContain('active')
     expect(router.currentRoute.value.query.tag).toBe('vue')
   })
@@ -60,8 +63,10 @@ describe('FilterBar', () => {
     const wrapper = mount(FilterBar, { props: { tags }, global: { plugins: [router] } })
     const btn = wrapper.findAll('.tag-btn')[0]
     await btn.trigger('click')
+    await flushPromises()
     expect(btn.classes()).toContain('active')
     await btn.trigger('click')
+    await flushPromises()
     expect(btn.classes()).not.toContain('active')
     expect(router.currentRoute.value.query.tag).toBeUndefined()
   })
