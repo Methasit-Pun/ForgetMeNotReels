@@ -36,7 +36,7 @@ RSpec.describe Clip, type: :model do
     end
 
     it "is invalid with an unsupported platform" do
-      clip = build(:clip, platform: "tiktok")
+      clip = build(:clip, platform: "snapchat")
       expect(clip).not_to be_valid
       expect(clip.errors[:platform]).to be_present
     end

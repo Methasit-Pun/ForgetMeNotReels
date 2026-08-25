@@ -7,7 +7,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
 
   before do
     allow(VideoMetadataService).to receive(:fetch) do |url|
-      platform = VideoMetadataService.detect_platform(url)
+      platform = VideoMetadataService.detect_platform(URI.parse(url).host)
       { platform: platform, title: "Stubbed Video", thumbnail_url: "https://img.example.com/thumb.jpg" }
     end
   end
@@ -41,7 +41,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
            params: { urls: ["https://www.facebook.com/reel/1813751402510085"] },
            headers: headers, as: :json
       json = JSON.parse(response.body)
-      expect(json["saved"].length).to eq(1)
+      expect(json["duplicates"].length).to eq(1)
       expect(Clip.where(user_id: user_id).count).to eq(1)
     end
 
@@ -116,7 +116,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
       expect(response).to have_http_status(:ok)
       json = JSON.parse(response.body)
       expect(json.keys).to match_array(
-        %w[id url platform title thumbnail_url lesson next_action ai_summary tags created_at updated_at]
+        %w[id url platform title thumbnail_url lesson next_action ai_summary status queued tags created_at updated_at]
       )
       expect(json["id"]).to eq(clip.id)
       expect(json["url"]).to eq(clip.url)

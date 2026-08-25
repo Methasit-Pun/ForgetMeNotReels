@@ -43,7 +43,9 @@ jobs:
         env:
           RAILS_ENV: test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/forgetmenotreels_test
+          SUPABASE_URL: https://test.supabase.co
           SUPABASE_JWT_SECRET: test-secret-minimum-32-characters-long
+          SECRET_KEY_BASE: test-secret-key-base-minimum-32-characters-long
           YOUTUBE_API_KEY: fake-key
         run: |
           bundle exec rails db:create db:migrate
