@@ -5,8 +5,10 @@ export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY,
   {
     auth: { detectSessionInUrl: false },
-    headers: {
-      'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY
+    global: {
+      headers: {
+        'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY
+      }
     }
   }
 )
