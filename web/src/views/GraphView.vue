@@ -161,7 +161,7 @@ import AppHeader from '@/components/AppHeader.vue'
 import { useClipStore } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphNode } from '@/lib/buildGraphData'
-import { PLATFORM_COLORS, platformColor } from '@/lib/platform'
+import { platformColor } from '@/lib/platform'
 
 const router = useRouter()
 const clipStore = useClipStore()
@@ -175,7 +175,7 @@ const mouseY      = ref(0)
 const selectedNode = ref<GraphNode | null>(null)
 const sidebarOpen  = ref(false)
 
-let graphInstance: ReturnType<ReturnType<typeof ForceGraph3D>> | null = null
+let graphInstance: InstanceType<typeof ForceGraph3D> | null = null
 
 const graphData  = computed(() => buildGraphData(clipStore.clips))
 const empty      = computed(() => !loading.value && clipStore.clips.length === 0)
@@ -220,7 +220,7 @@ function toggleSidebar() {
 function initGraph() {
   if (!canvasRef.value) return
 
-  graphInstance = ForceGraph3D()(canvasRef.value)
+  graphInstance = new ForceGraph3D(canvasRef.value)
     .graphData(graphData.value)
     .backgroundColor('#0d0d0d')
     .nodeId('id')

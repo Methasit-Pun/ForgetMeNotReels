@@ -6,21 +6,23 @@ import GraphView from '@/views/GraphView.vue'
 
 // Mock 3d-force-graph — jsdom has no WebGL
 vi.mock('3d-force-graph', () => ({
-  default: vi.fn(() => vi.fn(() => ({
-    graphData: vi.fn().mockReturnThis(),
-    backgroundColor: vi.fn().mockReturnThis(),
-    nodeId: vi.fn().mockReturnThis(),
-    nodeLabel: vi.fn().mockReturnThis(),
-    nodeColor: vi.fn().mockReturnThis(),
-    nodeVal: vi.fn().mockReturnThis(),
-    nodeThreeObject: vi.fn().mockReturnThis(),
-    nodeThreeObjectExtend: vi.fn().mockReturnThis(),
-    linkColor: vi.fn().mockReturnThis(),
-    onNodeClick: vi.fn().mockReturnThis(),
-    onNodeHover: vi.fn().mockReturnThis(),
-    width: vi.fn().mockReturnThis(),
-    height: vi.fn().mockReturnThis(),
-  })))
+  default: vi.fn(function () {
+    return {
+      graphData: vi.fn().mockReturnThis(),
+      backgroundColor: vi.fn().mockReturnThis(),
+      nodeId: vi.fn().mockReturnThis(),
+      nodeLabel: vi.fn().mockReturnThis(),
+      nodeColor: vi.fn().mockReturnThis(),
+      nodeVal: vi.fn().mockReturnThis(),
+      nodeThreeObject: vi.fn().mockReturnThis(),
+      nodeThreeObjectExtend: vi.fn().mockReturnThis(),
+      linkColor: vi.fn().mockReturnThis(),
+      onNodeClick: vi.fn().mockReturnThis(),
+      onNodeHover: vi.fn().mockReturnThis(),
+      width: vi.fn().mockReturnThis(),
+      height: vi.fn().mockReturnThis(),
+    }
+  })
 }))
 
 // Mock three-spritetext

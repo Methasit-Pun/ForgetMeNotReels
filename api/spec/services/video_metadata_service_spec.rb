@@ -2,28 +2,32 @@ require "rails_helper"
 
 RSpec.describe VideoMetadataService do
   describe ".detect_platform" do
+    def host_of(url)
+      URI.parse(url).host
+    end
+
     it "detects youtube.com URLs" do
-      expect(described_class.detect_platform("https://www.youtube.com/watch?v=abc")).to eq("youtube")
+      expect(described_class.detect_platform(host_of("https://www.youtube.com/watch?v=abc"))).to eq("youtube")
     end
 
     it "detects youtu.be URLs" do
-      expect(described_class.detect_platform("https://youtu.be/abc123")).to eq("youtube")
+      expect(described_class.detect_platform(host_of("https://youtu.be/abc123"))).to eq("youtube")
     end
 
     it "detects tiktok URLs" do
-      expect(described_class.detect_platform("https://www.tiktok.com/@user/video/123")).to eq("tiktok")
+      expect(described_class.detect_platform(host_of("https://www.tiktok.com/@user/video/123"))).to eq("tiktok")
     end
 
     it "detects instagram URLs" do
-      expect(described_class.detect_platform("https://www.instagram.com/reel/DTiyexWAMpY/?hl=th")).to eq("instagram")
+      expect(described_class.detect_platform(host_of("https://www.instagram.com/reel/DTiyexWAMpY/?hl=th"))).to eq("instagram")
     end
 
     it "detects facebook URLs" do
-      expect(described_class.detect_platform("https://www.facebook.com/reel/1813751402510085")).to eq("facebook")
+      expect(described_class.detect_platform(host_of("https://www.facebook.com/reel/1813751402510085"))).to eq("facebook")
     end
 
     it "returns other for unknown URLs" do
-      expect(described_class.detect_platform("https://vimeo.com/video/123")).to eq("other")
+      expect(described_class.detect_platform(host_of("https://vimeo.com/video/123"))).to eq("other")
     end
   end
 

@@ -1,7 +1,22 @@
 module AuthHelpers
+  # A stable RSA keypair used to sign test tokens the same way Supabase
+  # signs real user JWTs (RS256, verified via JWKS in ApplicationController).
+  TEST_JWK = JWT::JWK.new(OpenSSL::PKey::RSA.generate(2048), { use: "sig", alg: "RS256" })
+
+  def self.included(base)
+    base.before do
+      stub_request(:get, %r{/auth/v1/\.well-known/jwks\.json\z})
+        .to_return(
+          status: 200,
+          body: { keys: [AuthHelpers::TEST_JWK.export] }.to_json,
+          headers: { "Content-Type" => "application/json" }
+        )
+    end
+  end
+
   def generate_token(user_id)
     payload = { sub: user_id, exp: 1.hour.from_now.to_i }
-    JWT.encode(payload, ENV["SUPABASE_JWT_SECRET"], "HS256")
+    JWT.encode(payload, AuthHelpers::TEST_JWK.keypair, "RS256", { kid: AuthHelpers::TEST_JWK.kid })
   end
 
   def auth_headers(user_id)
