@@ -116,7 +116,7 @@ RSpec.describe "Api::V1::Clips", type: :request do
       expect(response).to have_http_status(:ok)
       json = JSON.parse(response.body)
       expect(json.keys).to match_array(
-        %w[id url platform title thumbnail_url lesson next_action ai_summary status queued tags created_at updated_at]
+        %w[id url platform title thumbnail_url lesson next_action ai_summary transcript status queued tags created_at updated_at]
       )
       expect(json["id"]).to eq(clip.id)
       expect(json["url"]).to eq(clip.url)
