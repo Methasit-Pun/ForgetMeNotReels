@@ -4,6 +4,7 @@
 
     <main class="page-content">
       <BulkImportForm />
+      <ImportFileForm />
 
       <div class="mode-toggle">
         <button :class="['mode-btn', { active: mode === 'browse' }]" @click="mode = 'browse'">Browse</button>
@@ -34,6 +35,7 @@ import { useTagStore } from '@/stores/tags'
 import type { SearchResult } from '@/stores/clips'
 import AppHeader from '@/components/AppHeader.vue'
 import BulkImportForm from '@/components/BulkImportForm.vue'
+import ImportFileForm from '@/components/ImportFileForm.vue'
 import FilterBar from '@/components/FilterBar.vue'
 import ClipGrid from '@/components/ClipGrid.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'

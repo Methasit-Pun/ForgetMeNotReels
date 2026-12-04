@@ -26,7 +26,7 @@
 
     <template v-else>
       <p class="ask-empty">No matching clips found for "{{ query }}".</p>
-      <p class="clip-hint">Searched {{ totalClips }} clip{{ totalClips === 1 ? '' : 's' }} across title, tags, lesson &amp; next action.</p>
+      <p class="clip-hint">Searched {{ totalClips }} clip{{ totalClips === 1 ? '' : 's' }} across title, tags, lesson, next action &amp; script.</p>
     </template>
   </div>
 </template>
@@ -46,6 +46,7 @@ function fieldLabel(field: SearchResult['matchedFields'][number]) {
     lesson: 'lesson',
     next_action: 'next action',
     title: 'title',
+    transcript: 'script',
   }
   return map[field] ?? field
 }

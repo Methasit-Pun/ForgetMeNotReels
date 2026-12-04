@@ -51,6 +51,8 @@
           <button @click="deleteClip" class="delete-btn">Delete clip</button>
         </div>
 
+        <ClipScript :text="clip.transcript" />
+
         <div class="draft-section">
           <button @click="generateDraft" :disabled="drafting" class="draft-btn">
             {{ drafting ? 'Fetching…' : '✦ Draft for IG / FB' }}
@@ -80,6 +82,7 @@ import type { DraftPost } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
+import ClipScript from '@/components/ClipScript.vue'
 import { extractAutoTags, wordCount } from '@/lib/autoTags'
 
 const route     = useRoute()
