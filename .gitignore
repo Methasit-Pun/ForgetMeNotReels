@@ -65,3 +65,9 @@ docs/superpowers/
 
 # ── Orphaned lock files ───────────────────────────────────────
 /package-lock.json
+
+# ── Personal clip data (holds other creators' scripts) ────────
+import-data/
+/site/
+facebook_saved_clips*.xlsx
+/.claude/launch.json

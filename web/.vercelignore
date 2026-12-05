@@ -1,0 +1,4 @@
+# The Vercel CLI does not read .gitignore, and would upload .env.
+.env
+.env.*
+!.env.example

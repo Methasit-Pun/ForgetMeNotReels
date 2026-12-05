@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_05_14_000003) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_05_000003) do
   create_schema "auth"
   create_schema "extensions"
   create_schema "graphql"
@@ -48,6 +48,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_05_14_000003) do
     t.boolean "queued", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "transcript"
+    t.string "category"
+    t.string "creator"
     t.index ["user_id", "url"], name: "index_clips_on_user_id_and_url", unique: true
     t.index ["user_id"], name: "index_clips_on_user_id"
   end

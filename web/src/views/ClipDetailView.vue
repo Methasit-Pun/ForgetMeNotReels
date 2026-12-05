@@ -1,7 +1,13 @@
 <template>
   <div class="detail-page">
     <div class="detail-inner">
-    <router-link to="/clips" class="back-link">← Back</router-link>
+    <router-link :to="backTo" class="back-link">{{ fromGraph ? '← Back to graph' : '← Back' }}</router-link>
+
+    <nav v-if="topic && topicIndex >= 0" class="topic-nav" aria-label="Clips in this topic">
+      <span>#{{ topic }} · {{ topicIndex + 1 }} of {{ topicClips.length }}</span>
+      <router-link v-if="topicIndex > 0" class="topic-prev" :to="topicLink(topicIndex - 1)">← Previous</router-link>
+      <router-link v-if="topicIndex < topicClips.length - 1" class="topic-next" :to="topicLink(topicIndex + 1)">Next →</router-link>
+    </nav>
 
     <div v-if="notFound" class="state-msg">Clip not found.</div>
     <div v-else-if="!clip" class="state-msg">Loading…</div>
@@ -34,11 +40,8 @@
           <p class="summary-text">{{ clip.ai_summary }}</p>
         </div>
 
-        <label class="field-label">Lesson learned</label>
-        <textarea ref="lessonEl" v-model="lesson" class="field-input lesson-input" placeholder="What did you learn from this?" @input="growLesson" />
-
-        <label class="field-label">Next step action</label>
-        <textarea v-model="nextAction" class="field-input" rows="3" placeholder="What will you do with this?" />
+        <label class="field-label" for="lesson">Lesson learned</label>
+        <textarea id="lesson" ref="lessonEl" v-model="lesson" class="field-input lesson-input" rows="2" placeholder="What did you learn from this?" @input="growLesson" />
 
         <label class="field-label">Tags</label>
         <div class="tag-editor">
@@ -50,6 +53,8 @@
           <button @click="save" :disabled="saving" class="save-btn">{{ saving ? 'Saving…' : 'Save notes' }}</button>
           <button @click="deleteClip" class="delete-btn">Delete clip</button>
         </div>
+
+        <ClipScript :text="clip.transcript" />
 
         <div class="draft-section">
           <button @click="generateDraft" :disabled="drafting" class="draft-btn">
@@ -80,6 +85,7 @@ import type { DraftPost } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
+import ClipScript from '@/components/ClipScript.vue'
 import { extractAutoTags, wordCount } from '@/lib/autoTags'
 
 const route     = useRoute()
@@ -90,9 +96,22 @@ const tagStore  = useTagStore()
 const id            = computed(() => route.params.id as string)
 const clip          = computed(() => store.clips.find((c) => c.id === id.value))
 const notFound      = ref(false)
+
+// Set when the page is opened from a topic, to step through that topic's clips.
+const topic      = computed(() => (typeof route.query.tag === 'string' ? route.query.tag : ''))
+const topicClips = computed(() => store.clips.filter((c) => c.tags.includes(topic.value)))
+const topicIndex = computed(() => topicClips.value.findIndex((c) => c.id === id.value))
+const topicLink  = (i: number) => ({ path: `/clips/${topicClips.value[i]!.id}`, query: { ...route.query } })
+
+// Opened from the graph, Back returns to the node that was selected there.
+const fromGraph = computed(() => route.query.from === 'graph')
+const backTo = computed(() =>
+  fromGraph.value
+    ? { path: '/graph', query: { node: topic.value ? `tag-${topic.value}` : `clip-${id.value}` } }
+    : '/clips'
+)
 const lessonEl      = ref<HTMLTextAreaElement | null>(null)
 const lesson        = ref('')
-const nextAction    = ref('')
 const editTags      = ref<string[]>([])
 const newTag        = ref('')
 const saving        = ref(false)
@@ -112,7 +131,7 @@ function growLesson() {
   const el = lessonEl.value
   if (!el) return
   el.style.height = 'auto'
-  el.style.height = el.scrollHeight + 'px'
+  el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px'
 }
 
 function applyAutoTags(text: string) {
@@ -132,17 +151,34 @@ watch(lesson, (text) => {
   autoTagTimer = setTimeout(() => applyAutoTags(text), 600)
 })
 
-onMounted(async () => {
-  const found = await store.fetchClip(id.value)
+// Moving to another clip reuses this page, so the form is filled again each time.
+async function load(clipId: string) {
+  notFound.value = false
+  draft.value = null
+  copied.value = false
+  newTag.value = ''
+  autoTagSet.value = new Set()
+  dismissedAutoSet.value = new Set()
+
+  const found = await store.fetchClip(clipId)
+  if (clipId !== id.value) return   // already moved on
   if (!found) { notFound.value = true; return }
   lesson.value        = found.lesson ?? ''
-  nextAction.value    = found.next_action ?? ''
   editTags.value      = [...found.tags]
   currentStatus.value = found.status ?? 'unseen'
   await nextTick()
   growLesson()
   // Run once on mount in case lesson is already long
   applyAutoTags(lesson.value)
+}
+
+onMounted(async () => {
+  if (topic.value) await store.fetchClips()
+  await load(id.value)
+})
+
+watch(id, (next) => {
+  if (next) load(next)
 })
 
 async function setStatus(s: 'unseen' | 'watched' | 'reviewed') {
@@ -171,7 +207,7 @@ function removeTag(name: string) {
 async function save() {
   saving.value = true
   try {
-    await store.updateClip(id.value, { lesson: lesson.value, next_action: nextAction.value, tags: editTags.value })
+    await store.updateClip(id.value, { lesson: lesson.value, tags: editTags.value })
     await tagStore.fetchTags()
   } finally {
     saving.value = false
@@ -223,6 +259,9 @@ async function copyCaption() {
 }
 .back-link { color: #999; text-decoration: none; font-size: 13px; transition: color 0.15s; }
 .back-link:hover { color: #ccc; }
+.topic-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px; color: #a0a0a0; }
+.topic-nav a { color: #eee; background: #151515; border: 1px solid #262626; border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+.topic-nav a:hover { border-color: #555; }
 .state-msg { color: #555; margin-top: 48px; text-align: center; }
 .detail-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; margin-top: 24px; }
 .thumbnail { width: 100%; border-radius: 8px; aspect-ratio: 16/9; object-fit: cover; }
@@ -235,8 +274,9 @@ async function copyCaption() {
 .field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
 .field-label--inline { margin-bottom: 0; }
 .field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: none; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; overflow: hidden; }
-.lesson-input { min-height: 220px; }
 .field-input:focus { outline: none; border-color: #555; }
+.lesson-input { display: block; background: #151515; border-color: #262626; border-left: 3px solid #ff4444; border-radius: 0 8px 8px 0; padding: 12px 14px; line-height: 1.7; }
+.lesson-input:focus { border-color: #555; border-left-color: #ff4444; }
 .field-input::placeholder { color: #444; }
 .tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
 .tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-family: inherit; transition: border-color 0.15s; }

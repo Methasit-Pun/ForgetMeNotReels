@@ -12,7 +12,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -34,7 +34,7 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0.3'
+          ruby-version: '3.3'
           bundler-cache: true
           working-directory: api
 
@@ -51,9 +51,53 @@ jobs:
           bundle exec rails db:create db:migrate
           bundle exec rspec --format progress --format RspecJunitFormatter --out rspec-results.xml
 
+      - name: Smoke test production boot
+        working-directory: api
+        env:
+          RAILS_ENV: production
+          SECRET_KEY_BASE: test-secret-key-base-minimum-32-characters-long
+        run: bundle exec ruby script/smoke_boot.rb
+
       - name: Upload test results
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rspec-results
           path: api/rspec-results.xml
+
+  deploy:
+    needs: test
+    # Production on pushes to main, a preview on pull requests from this repository.
+    # Forks and Dependabot have no access to the Vercel secrets.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: deploy-api-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_API }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      TARGET: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      PROD_FLAG: ${{ github.event_name == 'push' && '--prod' || '' }}
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Vercel CLI
+        run: npm i -g vercel@50.39.0
+
+      # Built on Vercel: native gems have to match its runtime.
+      - name: Deploy
+        run: vercel deploy --yes ${PROD_FLAG:+"$PROD_FLAG"} --token="$VERCEL_TOKEN"

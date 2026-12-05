@@ -77,6 +77,25 @@ module Api
         }
       end
 
+      MAX_IMPORT_CLIPS = 100
+
+      def import
+        items = Array(params[:clips])
+        if items.length > MAX_IMPORT_CLIPS
+          return render json: { error: "Too many clips. Maximum is #{MAX_IMPORT_CLIPS} per request." },
+                        status: :unprocessable_entity
+        end
+
+        # Anything that is not an object becomes an empty item and is reported as failed.
+        items = items.map do |item|
+          next {} unless item.is_a?(ActionController::Parameters)
+
+          item.permit(:url, :title, :lesson, :transcript, :category, :creator, tags: []).to_h.symbolize_keys
+        end
+
+        render json: ClipImportService.import(@current_user_id, items)
+      end
+
       def update
         clip = Clip.find_by!(id: params[:id], user_id: @current_user_id)
         attrs = {}
@@ -122,6 +141,9 @@ module Api
           lesson:        clip.lesson,
           next_action:   clip.next_action,
           ai_summary:    clip.ai_summary,
+          transcript:    clip.transcript,
+          category:      clip.category,
+          creator:       clip.creator,
           status:        clip.status,
           queued:        clip.queued,
           tags:          clip.tags.map(&:name),

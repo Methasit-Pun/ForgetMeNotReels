@@ -1,17 +1,25 @@
 source "https://rubygems.org"
-ruby "4.0.3"
+ruby "~> 3.3.0"
 
 gem "rails", "~> 7.1"
+# rdoc 6.4+ depends on psych, which Bundler compiles against libyaml headers
+# that Vercel's build image does not have. Without it in the lockfile, the psych
+# that ships with Ruby is used. rdoc itself is only pulled in by irb.
+gem "rdoc", "< 6.4", require: false
 gem "pg", "~> 1.5"
 gem "puma", "~> 6.0"
+# Vercel's Ruby builder needs it and adds it if absent, which fails against a
+# frozen lockfile.
+gem "webrick"
 gem "rack-cors"
 gem "rack-attack"
 gem "jwt"
 gem "httparty"
-gem "dotenv-rails"
 gem "tzinfo-data", platforms: %i[mingw mswin x64_mingw jruby]
 
 group :development, :test do
+  # Not in production: a .env file uploaded by mistake must not be read there.
+  gem "dotenv-rails"
   gem "rspec-rails", "~> 6.0"
   gem "factory_bot_rails"
   gem "webmock"
