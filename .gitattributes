@@ -1,0 +1,4 @@
+# Vercel installs gems with a frozen lockfile, which fails on CRLF line endings.
+# Keep these LF even where core.autocrlf is on, so a deploy from Windows works.
+api/Gemfile      text eol=lf
+api/Gemfile.lock text eol=lf
