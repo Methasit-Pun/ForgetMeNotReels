@@ -90,7 +90,7 @@ module Api
         items = items.map do |item|
           next {} unless item.is_a?(ActionController::Parameters)
 
-          item.permit(:url, :title, :lesson, :transcript, tags: []).to_h.symbolize_keys
+          item.permit(:url, :title, :lesson, :transcript, :category, :creator, tags: []).to_h.symbolize_keys
         end
 
         render json: ClipImportService.import(@current_user_id, items)
@@ -142,6 +142,8 @@ module Api
           next_action:   clip.next_action,
           ai_summary:    clip.ai_summary,
           transcript:    clip.transcript,
+          category:      clip.category,
+          creator:       clip.creator,
           status:        clip.status,
           queued:        clip.queued,
           tags:          clip.tags.map(&:name),

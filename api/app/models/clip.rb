@@ -9,5 +9,7 @@ class Clip < ApplicationRecord
   validates :user_id,  presence: true
   validates :platform, presence: true, inclusion: { in: PLATFORMS }
   validates :status,   presence: true, inclusion: { in: STATUSES }
+  validates :category, length: { maximum: 60 }
+  validates :creator,  length: { maximum: 100 }
   validates :url, uniqueness: { scope: :user_id, message: "already saved" }
 end

@@ -33,6 +33,44 @@ RSpec.describe "POST /api/v1/clips/import", type: :request do
     expect(JSON.parse(response.body)["clips"][0]["transcript"]).to eq("the script")
   end
 
+  it "saves the category and returns it with the clip" do
+    import([{ url: reel, category: "  Career " }])
+
+    get "/api/v1/clips", headers: headers
+    expect(JSON.parse(response.body)["clips"][0]["category"]).to eq("Career")
+  end
+
+  it "fills in a missing category on re-import but never changes one" do
+    clip = create(:clip, user_id: user_id, url: reel, platform: "facebook")
+
+    expect(import([{ url: reel, category: "Career" }])["updated"]).to eq(1)
+    import([{ url: reel, category: "Money & Tax" }])
+
+    expect(clip.reload.category).to eq("Career")
+  end
+
+  it "reports a clip whose category is too long and saves nothing for it" do
+    json = import([{ url: reel, category: "x" * 61 }])
+
+    expect(json["created"]).to eq(0)
+    expect(json["failed"][0]["reason"]).to match(/Category is too long/)
+    expect(Clip.where(user_id: user_id)).to be_empty
+  end
+
+  it "saves who made the clip and returns it" do
+    import([{ url: reel, creator: " Sample Maker " }])
+
+    get "/api/v1/clips", headers: headers
+    expect(JSON.parse(response.body)["clips"][0]["creator"]).to eq("Sample Maker")
+  end
+
+  it "reports a clip whose creator name is too long" do
+    json = import([{ url: reel, creator: "x" * 101 }])
+
+    expect(json["failed"][0]["reason"]).to match(/Creator is too long/)
+    expect(Clip.where(user_id: user_id)).to be_empty
+  end
+
   it "uses the url as the title when none is given" do
     import([{ url: reel }])
     expect(Clip.last.title).to eq(reel)

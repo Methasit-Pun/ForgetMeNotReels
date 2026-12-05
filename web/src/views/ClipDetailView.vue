@@ -3,6 +3,12 @@
     <div class="detail-inner">
     <router-link to="/clips" class="back-link">← Back</router-link>
 
+    <nav v-if="topic && topicIndex >= 0" class="topic-nav" aria-label="Clips in this topic">
+      <span>#{{ topic }} · {{ topicIndex + 1 }} of {{ topicClips.length }}</span>
+      <router-link v-if="topicIndex > 0" class="topic-prev" :to="topicLink(topicIndex - 1)">← Previous</router-link>
+      <router-link v-if="topicIndex < topicClips.length - 1" class="topic-next" :to="topicLink(topicIndex + 1)">Next →</router-link>
+    </nav>
+
     <div v-if="notFound" class="state-msg">Clip not found.</div>
     <div v-else-if="!clip" class="state-msg">Loading…</div>
 
@@ -93,6 +99,12 @@ const tagStore  = useTagStore()
 const id            = computed(() => route.params.id as string)
 const clip          = computed(() => store.clips.find((c) => c.id === id.value))
 const notFound      = ref(false)
+
+// Set when the page is opened from a topic, to step through that topic's clips.
+const topic      = computed(() => (typeof route.query.tag === 'string' ? route.query.tag : ''))
+const topicClips = computed(() => store.clips.filter((c) => c.tags.includes(topic.value)))
+const topicIndex = computed(() => topicClips.value.findIndex((c) => c.id === id.value))
+const topicLink  = (i: number) => ({ path: `/clips/${topicClips.value[i]!.id}`, query: { tag: topic.value } })
 const lessonEl      = ref<HTMLTextAreaElement | null>(null)
 const lesson        = ref('')
 const nextAction    = ref('')
@@ -135,8 +147,17 @@ watch(lesson, (text) => {
   autoTagTimer = setTimeout(() => applyAutoTags(text), 600)
 })
 
-onMounted(async () => {
-  const found = await store.fetchClip(id.value)
+// Moving to another clip reuses this page, so the form is filled again each time.
+async function load(clipId: string) {
+  notFound.value = false
+  draft.value = null
+  copied.value = false
+  newTag.value = ''
+  autoTagSet.value = new Set()
+  dismissedAutoSet.value = new Set()
+
+  const found = await store.fetchClip(clipId)
+  if (clipId !== id.value) return   // already moved on
   if (!found) { notFound.value = true; return }
   lesson.value        = found.lesson ?? ''
   nextAction.value    = found.next_action ?? ''
@@ -146,6 +167,15 @@ onMounted(async () => {
   growLesson()
   // Run once on mount in case lesson is already long
   applyAutoTags(lesson.value)
+}
+
+onMounted(async () => {
+  if (topic.value) await store.fetchClips()
+  await load(id.value)
+})
+
+watch(id, (next) => {
+  if (next) load(next)
 })
 
 async function setStatus(s: 'unseen' | 'watched' | 'reviewed') {
@@ -226,6 +256,9 @@ async function copyCaption() {
 }
 .back-link { color: #999; text-decoration: none; font-size: 13px; transition: color 0.15s; }
 .back-link:hover { color: #ccc; }
+.topic-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px; color: #a0a0a0; }
+.topic-nav a { color: #eee; background: #151515; border: 1px solid #262626; border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+.topic-nav a:hover { border-color: #555; }
 .state-msg { color: #555; margin-top: 48px; text-align: center; }
 .detail-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; margin-top: 24px; }
 .thumbnail { width: 100%; border-radius: 8px; aspect-ratio: 16/9; object-fit: cover; }

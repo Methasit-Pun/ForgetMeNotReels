@@ -2,7 +2,7 @@
 # Nothing is fetched from the clip URL, and notes the user already has are never overwritten.
 class ClipImportService
   MAX_TAGS = 20
-  FILLABLE = %i[lesson transcript].freeze
+  FILLABLE = %i[lesson transcript category creator].freeze
 
   def self.import(user_id, items)
     result = { created: 0, updated: 0, failed: [] }
@@ -25,6 +25,7 @@ class ClipImportService
   # Returns :created, :updated, or nil when there was nothing new.
   private_class_method def self.save_clip(user_id, url, item)
     platform = platform_for(url)
+    item = item.merge(category: item[:category].to_s.strip, creator: item[:creator].to_s.strip)
 
     Clip.transaction do
       clip = Clip.find_or_initialize_by(user_id: user_id, url: url)

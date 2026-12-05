@@ -1,32 +1,44 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { config, mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import GraphView from '@/views/GraphView.vue'
 
-// Mock 3d-force-graph — jsdom has no WebGL
-vi.mock('3d-force-graph', () => ({
-  default: vi.fn(function () {
-    return {
-      graphData: vi.fn().mockReturnThis(),
-      backgroundColor: vi.fn().mockReturnThis(),
-      nodeId: vi.fn().mockReturnThis(),
-      nodeLabel: vi.fn().mockReturnThis(),
-      nodeColor: vi.fn().mockReturnThis(),
-      nodeVal: vi.fn().mockReturnThis(),
-      nodeThreeObject: vi.fn().mockReturnThis(),
-      nodeThreeObjectExtend: vi.fn().mockReturnThis(),
-      linkColor: vi.fn().mockReturnThis(),
-      onNodeClick: vi.fn().mockReturnThis(),
-      onNodeHover: vi.fn().mockReturnThis(),
-      width: vi.fn().mockReturnThis(),
-      height: vi.fn().mockReturnThis(),
+// Mock 3d-force-graph (jsdom has no WebGL). Every method is chainable and remembers its arguments.
+const graph = vi.hoisted(() => {
+  const calls: Record<string, unknown[][]> = {}
+  const instance: Record<string, any> = {}
+  const methods = [
+    'graphData', 'backgroundColor', 'showNavInfo', 'nodeId', 'nodeLabel', 'nodeColor', 'nodeVal',
+    'nodeThreeObject', 'nodeThreeObjectExtend', 'linkColor', 'linkWidth', 'linkOpacity', 'cooldownTime',
+    'onNodeClick', 'onNodeHover', 'onBackgroundClick', 'onEngineStop', 'width', 'height',
+    'cameraPosition', 'zoomToFit', 'pauseAnimation', '_destructor',
+  ]
+  for (const name of methods) {
+    instance[name] = (...args: unknown[]) => {
+      ;(calls[name] ??= []).push(args)
+      return instance
     }
-  })
-}))
+  }
+  return {
+    instance,
+    calls,
+    last: (name: string): any => calls[name]?.at(-1)?.[0],
+    reset: () => Object.keys(calls).forEach((name) => delete calls[name]),
+  }
+})
 
-// Mock three-spritetext
-vi.mock('three-spritetext', () => ({ default: vi.fn().mockImplementation(() => ({ color: '', textHeight: 0 })) }))
+vi.mock('3d-force-graph', () => ({ default: vi.fn(function () { return graph.instance }) }))
+
+vi.mock('three-spritetext', () => ({
+  default: class {
+    color = ''
+    textHeight = 0
+    position = { y: 0 }
+    text: string
+    constructor(text: string) { this.text = text }
+  },
+}))
 
 // Mock AppHeader to avoid router-link issues in tests
 vi.mock('@/components/AppHeader.vue', () => ({ default: { template: '<div />' } }))
@@ -38,33 +50,260 @@ function makeRouter() {
   return createRouter({ history: createWebHistory(), routes: [{ path: '/:p(.*)', component: { template: '<div/>' } }] })
 }
 
+const clip = (id: string, title: string, tags: string[], lesson: string | null = null) => ({
+  id, url: `https://www.facebook.com/reel/${id}`, platform: 'facebook', title, tags, lesson,
+  next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false,
+  created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+})
+
+const CLIPS = [
+  clip('1', 'First clip', ['design'], 'Keep it simple.'),
+  clip('2', 'Second clip', ['design'], 'Show the work.'),
+  clip('3', 'Third clip', ['money'], 'Save first.'),
+]
+
+let wrapper: VueWrapper
+
+async function mountGraph(clips: Record<string, unknown>[] = CLIPS) {
+  mockApi.get.mockResolvedValue({ data: { clips, meta: { total: clips.length, page: 1, per_page: 100, pages: 1 } } })
+  wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
+  await flushPromises()
+  return wrapper
+}
+
+const node = (id: string) => graph.calls.graphData![0]![0] && (graph.calls.graphData![0]![0] as any).nodes.find((n: any) => n.id === id)
+
+async function clickNode(id: string) {
+  const target = Object.assign(node(id), { x: 100, y: 0, z: 0 })
+  graph.last('onNodeClick')(target)
+  await flushPromises()
+  return target
+}
+
+const colorOf = (id: string) => graph.last('nodeColor')(node(id))
+
 describe('GraphView', () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    // The shared setup installs one store for the whole file; each test needs its own.
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    config.global.plugins = [pinia]
     vi.clearAllMocks()
+    graph.reset()
   })
 
-  it('shows loading state while clips are being fetched', async () => {
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('shows loading state while clips are being fetched', () => {
     mockApi.get.mockReturnValue(new Promise(() => {})) // never resolves
-    const wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
+    wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
     expect(wrapper.find('.graph-loading').exists()).toBe(true)
   })
 
   it('shows empty state when clips array is empty after load', async () => {
-    mockApi.get.mockResolvedValue({ data: { clips: [], meta: { total: 0, page: 1, per_page: 20, pages: 0 } } })
-    const wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
-    await new Promise(r => setTimeout(r, 0)) // flush microtasks
-    await wrapper.vm.$nextTick()
+    await mountGraph([])
     expect(wrapper.find('.graph-empty').exists()).toBe(true)
   })
 
   it('renders graph canvas when clips are present', async () => {
-    mockApi.get.mockResolvedValue({ data: { clips: [
-      { id: '1', url: 'https://youtu.be/a', platform: 'youtube', title: 'A', tags: ['vue'], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen', queued: false, created_at: '', updated_at: '' }
-    ], meta: { total: 1, page: 1, per_page: 20, pages: 1 } } })
-    const wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
-    await new Promise(r => setTimeout(r, 0))
-    await wrapper.vm.$nextTick()
+    await mountGraph()
     expect(wrapper.find('.graph-3d').exists()).toBe(true)
+  })
+
+  it('labels topics in bright text and leaves clips unlabelled', async () => {
+    await mountGraph()
+    const makeObject = graph.last('nodeThreeObject')
+    expect(makeObject(node('tag-design'))).toMatchObject({ text: 'design', color: '#eeeeee', textHeight: 10 })
+    expect(makeObject(node('clip-1'))).toBe(false)
+  })
+
+  it('dims unrelated nodes and flies to the clicked one', async () => {
+    await mountGraph()
+    const target = await clickNode('tag-design')
+
+    expect(colorOf('clip-3')).toBe('#2b2b2b')
+    expect(colorOf('clip-1')).not.toBe('#2b2b2b')
+    expect(graph.calls.cameraPosition!.at(-1)).toEqual([{ x: 270, y: 0, z: 0 }, target, 900])
+  })
+
+  it('does not animate the camera when the user prefers reduced motion', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }))
+    await mountGraph()
+    await clickNode('tag-design')
+    expect(graph.calls.cameraPosition!.at(-1)![2]).toBe(0)
+  })
+
+  it('shows the lessons of related clips for a selected clip', async () => {
+    await mountGraph()
+    await clickNode('clip-1')
+
+    const panel = wrapper.find('.sidebar-panel').text()
+    expect(panel).toContain('Related lessons')
+    expect(panel).toContain('Show the work.')
+    expect(panel).not.toContain('Save first.')
+  })
+
+  it('clears the selection and fits the graph from "All topics"', async () => {
+    await mountGraph()
+    await clickNode('tag-design')
+    await wrapper.find('.all-topics').trigger('click')
+
+    expect(colorOf('clip-3')).not.toBe('#2b2b2b')
+    expect(graph.calls.zoomToFit!.at(-1)).toEqual([700, 60])
+    expect(wrapper.find('.sidebar-hint').exists()).toBe(true)
+  })
+
+  it('clears the selection without moving the camera on a background click', async () => {
+    await mountGraph()
+    await clickNode('tag-design')
+    graph.last('onBackgroundClick')()
+    await flushPromises()
+
+    expect(colorOf('clip-3')).not.toBe('#2b2b2b')
+    expect(graph.calls.zoomToFit).toBeUndefined()
+  })
+
+  it('fits the graph the first time the layout settles only', async () => {
+    await mountGraph()
+    graph.last('onEngineStop')()
+    graph.last('onEngineStop')()
+    expect(graph.calls.zoomToFit).toHaveLength(1)
+  })
+
+  it('keeps the canvas beside the side panel', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+    await mountGraph()
+    expect(graph.last('width')).toBe(1200 - 34)
+
+    await clickNode('tag-design')
+    expect(graph.last('width')).toBe(1200 - 354)
+  })
+
+  it('releases the 3D scene when the page is left', async () => {
+    await mountGraph()
+    wrapper.unmount()
+    expect(graph.calls._destructor).toHaveLength(1)
+  })
+
+  describe('topic groups', () => {
+    const latest = () => graph.calls.graphData!.at(-1)![0] as { nodes: any[] }
+    const ids = () => latest().nodes.map((n) => n.id).sort()
+    const legend = (name: string) => wrapper.findAll('.legend-chip').find((chip) => chip.text() === name)!
+
+    it('colours clips and topics by related keywords, not by source', async () => {
+      await mountGraph()
+      expect(colorOf('clip-1')).toBe(colorOf('tag-design'))
+      expect(colorOf('clip-3')).toBe(colorOf('tag-money'))
+      expect(colorOf('clip-1')).not.toBe(colorOf('clip-3'))
+      expect(colorOf('clip-1')).not.toBe('#1877F2')
+    })
+
+    it('lists the groups in a legend', async () => {
+      await mountGraph()
+      expect(wrapper.findAll('.legend-chip').map((chip) => chip.text())).toEqual(['design', 'money'])
+    })
+
+    it('hides a group and brings it back where it was', async () => {
+      await mountGraph()
+      const before = latest().nodes.find((n) => n.id === 'clip-1')
+      Object.assign(before, { x: 5, y: 6, z: 7 })
+
+      await legend('money').trigger('click')
+      await flushPromises()
+      expect(ids()).toEqual(['clip-1', 'clip-2', 'tag-design'])
+      expect(latest().nodes.find((n) => n.id === 'clip-1')).toBe(before)
+      expect(legend('money').attributes('aria-pressed')).toBe('false')
+
+      await legend('money').trigger('click')
+      await flushPromises()
+      expect(ids()).toEqual(['clip-1', 'clip-2', 'clip-3', 'tag-design', 'tag-money'])
+    })
+
+    it('drops the selection when its group is hidden', async () => {
+      await mountGraph()
+      await clickNode('clip-3')
+      await legend('money').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.sidebar-hint').exists()).toBe(true)
+    })
+
+    it('keeps the legend reachable when every group is hidden', async () => {
+      await mountGraph()
+      await legend('design').trigger('click')
+      await legend('money').trigger('click')
+      await flushPromises()
+      expect(wrapper.findAll('.legend-chip')).toHaveLength(2)
+      expect(wrapper.find('.graph-empty').exists()).toBe(false)
+    })
+  })
+
+  describe('side panel', () => {
+    const FULL = [
+      {
+        ...clip('1', 'First clip', ['design', 'colour'], 'Keep it simple. Note: captions are rough.'),
+        category: 'Career', creator: 'Sample Maker', next_action: 'Try it on Monday', thumbnail_url: 'https://example.com/a.jpg',
+      },
+      clip('2', 'Second clip', ['design'], 'Show the work.'),
+    ]
+
+    it('shows the clip as title, meta line, actions, lesson and tags', async () => {
+      await mountGraph(FULL)
+      await clickNode('clip-1')
+
+      expect(wrapper.find('.panel-title').text()).toBe('First clip')
+      expect(wrapper.find('.panel-meta').text()).toBe('Career · Sample Maker')
+      expect(wrapper.find('.panel-lesson').text()).toBe('Keep it simple.')
+      expect(wrapper.find('.panel-note').text()).toBe('Note: captions are rough.')
+      expect(wrapper.findAll('.tag-chip').map((chip) => chip.text())).toEqual(['#design', '#colour'])
+      expect(wrapper.text()).toContain('Try it on Monday')
+      expect(wrapper.find('.sidebar-panel img').exists()).toBe(false)
+    })
+
+    it('offers the script and the original video', async () => {
+      await mountGraph(FULL)
+      await clickNode('clip-1')
+
+      const [script, original] = wrapper.findAll('.actions a')
+      expect(script!.text()).toBe('Read script')
+      expect(script!.attributes('href')).toBe('/clips/1')
+      expect(original!.text()).toBe('Facebook ↗')
+      expect(original!.attributes()).toMatchObject({ href: FULL[0]!.url, target: '_blank', rel: 'noopener noreferrer' })
+    })
+
+    it('does not link to an address that is not http or https', async () => {
+      await mountGraph([{ ...FULL[0]!, url: 'javascript:alert(1)' }])
+      await clickNode('clip-1')
+      expect(wrapper.findAll('.actions a')).toHaveLength(1)
+    })
+
+    it('shows a topic with its lessons and a way to read the scripts', async () => {
+      await mountGraph(FULL)
+      await clickNode('tag-design')
+
+      expect(wrapper.find('.panel-title').text()).toBe('#design')
+      expect(wrapper.find('.panel-meta').text()).toBe('2 clips')
+      expect(wrapper.find('.actions a').text()).toBe('Read these scripts')
+      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/1?tag=design')
+      expect(wrapper.find('.sidebar-panel').text()).toContain('Show the work.')
+    })
+
+    it('starts reading a topic at its first clip that has a script', async () => {
+      await mountGraph([FULL[0]!, { ...FULL[1]!, transcript: 'words' }])
+      await clickNode('tag-design')
+      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/2?tag=design')
+    })
+
+    it('lists the topics, most used first, when nothing is selected', async () => {
+      await mountGraph(FULL)
+      expect(wrapper.findAll('.topic-chip').map((chip) => chip.text())).toEqual(['#design', '#colour'])
+
+      await wrapper.findAll('.topic-chip')[0]!.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.panel-title').text()).toBe('#design')
+    })
   })
 })

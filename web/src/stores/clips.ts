@@ -13,6 +13,8 @@ export interface Clip {
   next_action: string | null
   ai_summary: string | null
   transcript?: string | null
+  category?: string | null
+  creator?: string | null
   status: 'unseen' | 'watched' | 'reviewed'
   queued: boolean
   tags: string[]
@@ -38,6 +40,8 @@ export interface ImportItem {
   title?: string
   lesson?: string
   transcript?: string
+  category?: string
+  creator?: string
   tags?: string[]
 }
 
