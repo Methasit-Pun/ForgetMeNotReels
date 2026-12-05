@@ -10,6 +10,10 @@ on:
       - 'api/**'
       - '.github/workflows/api-ci.yml'
 
+# Jobs can read the code and nothing else.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -30,9 +34,11 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1
         with:
           ruby-version: '3.3'
           bundler-cache: true
@@ -59,7 +65,7 @@ jobs:
         run: bundle exec ruby script/smoke_boot.rb
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: rspec-results
@@ -81,7 +87,6 @@ jobs:
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_API }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       TARGET: ${{ github.event_name == 'push' && 'production' || 'preview' }}
       PROD_FLAG: ${{ github.event_name == 'push' && '--prod' || '' }}
     defaults:
@@ -89,9 +94,11 @@ jobs:
         working-directory: api
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
 
@@ -100,4 +107,6 @@ jobs:
 
       # Built on Vercel: native gems have to match its runtime.
       - name: Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel deploy --yes ${PROD_FLAG:+"$PROD_FLAG"} --token="$VERCEL_TOKEN"

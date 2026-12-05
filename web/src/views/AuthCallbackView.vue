@@ -13,25 +13,11 @@ onMounted(async () => {
     return
   }
 
-  // Implicit flow: Supabase returns tokens in the URL hash fragment
-  if (window.location.hash.includes('access_token=')) {
-    const params = new URLSearchParams(window.location.hash.substring(1))
-    const access_token = params.get('access_token')
-    const refresh_token = params.get('refresh_token')
-    if (access_token && refresh_token) {
-      const { data } = await supabase.auth.setSession({ access_token, refresh_token })
-      if (data.session) {
-        router.replace('/clips')
-        return
-      }
-    }
-    router.replace('/')
-    return
-  }
-
-  // PKCE flow: Supabase returns a code in the query string
-  if (window.location.search.includes('code=')) {
-    await supabase.auth.exchangeCodeForSession(window.location.href)
+  // Supabase returns a one-time code. Tokens placed in the address are never accepted,
+  // so a crafted link cannot sign someone into another person's account.
+  const code = new URLSearchParams(window.location.search).get('code')
+  if (code) {
+    await supabase.auth.exchangeCodeForSession(code)
     const { data } = await supabase.auth.getSession()
     if (data.session) {
       router.replace('/clips')

@@ -230,9 +230,9 @@ One primary button per view. External links end with `↗`.
 ### 5.5 List row
 
 ```
-│▌ Different cultures have different ways of doing business…      │  ← 2-line clamp
-│  ● Scott Leese · 01:06                                          │  ← 11px faint
-│  …put the next step in writing. Koreans. Rank matters…          │  ← only while searching
+│▌ A short headline that is long enough to wrap onto two lines…   │  ← 2-line clamp
+│  ● Creator name · 01:06                                         │  ← 11px faint
+│  …words around the first search match, shown when searching…    │  ← only while searching
 ```
 
 - Padding `9px 10px`, 8px radius, transparent 3px left border.
@@ -250,7 +250,7 @@ The most important sentence on the page. `--surface` fill, 3px accent left edge,
 
 ### 5.8 Meta line
 
-12px `--faint`, wraps with `6px 14px` gaps: `● Sales & Negotiation   Scott Leese   01:06   Saved #8`.
+12px `--faint`, wraps with `6px 14px` gaps: `● Sales & Negotiation   Creator name   01:06   Saved #8`.
 
 ### 5.9 Caveat note
 

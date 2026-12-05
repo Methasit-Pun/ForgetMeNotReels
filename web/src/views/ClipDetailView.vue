@@ -16,7 +16,7 @@
       <div class="media-side">
         <img :src="clip.thumbnail_url || '/blank_video.jpeg'" :alt="clip.title ?? ''" class="thumbnail" @error="(e) => ((e.target as HTMLImageElement).src = '/blank_video.jpeg')" />
         <PlatformBadge :platform="clip.platform" class="platform-badge-row" />
-        <a :href="clip.url" target="_blank" rel="noopener" class="watch-link">Watch original ↗</a>
+        <a v-if="webUrl(clip.url)" :href="webUrl(clip.url)!" target="_blank" rel="noopener noreferrer" class="watch-link">Watch original ↗</a>
       </div>
 
       <div class="notes-side">
@@ -86,6 +86,7 @@ import { useTagStore } from '@/stores/tags'
 import PlatformBadge from '@/components/PlatformBadge.vue'
 import TagBadge from '@/components/TagBadge.vue'
 import ClipScript from '@/components/ClipScript.vue'
+import { webUrl } from '@/lib/webUrl'
 import { extractAutoTags, wordCount } from '@/lib/autoTags'
 
 const route     = useRoute()

@@ -12,9 +12,12 @@ class Rack::Attack
     req.ip if req.path.include?("/auth/github/callback")
   end
 
-  # Bulk import: 10 requests per IP per minute
-  throttle("clips/bulk/ip", limit: 10, period: 60) do |req|
-    req.ip if req.path.end_with?("/bulk") && req.post?
+  # Bulk save and import: 10 requests per IP per minute each.
+  # The pattern also matches "/import.json" and a trailing slash.
+  %w[bulk import].each do |action|
+    throttle("clips/#{action}/ip", limit: 10, period: 60) do |req|
+      req.ip if req.post? && req.path.match?(%r{/clips/#{action}(\.\w+)?/*\z})
+    end
   end
 
   # General API: 200 requests per IP per minute

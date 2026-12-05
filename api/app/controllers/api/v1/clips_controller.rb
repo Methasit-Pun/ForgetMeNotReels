@@ -37,6 +37,7 @@ module Api
       end
 
       MAX_BULK_URLS = 50
+      BULK_CONCURRENCY = 5
 
       def bulk
         urls = Array(params[:urls])
@@ -46,29 +47,32 @@ module Api
         end
         user_id = @current_user_id
 
-        results = urls.map do |url|
-          Thread.new do
-            existing = Clip.find_by(user_id: user_id, url: url)
-            next { duplicate: clip_json(existing) } if existing
+        # A few links at a time, so one request cannot exhaust threads or connections.
+        results = urls.each_slice(BULK_CONCURRENCY).flat_map do |slice|
+          slice.map do |url|
+            Thread.new do
+              existing = Clip.find_by(user_id: user_id, url: url)
+              next { duplicate: clip_json(existing) } if existing
 
-            metadata = VideoMetadataService.fetch(url)
-            clip = Clip.create(
-              user_id:       user_id,
-              url:           url,
-              platform:      metadata[:platform] || "other",
-              title:         metadata[:title] || url,
-              thumbnail_url: metadata[:thumbnail_url]
-            )
-            clip.persisted? ? { saved: clip_json(clip) } : { failed: { url: url, reason: clip.errors.full_messages.join(", ") } }
-          rescue ArgumentError => e
-            { failed: { url: url, reason: e.message } }
-          rescue StandardError => e
-            Rails.logger.error "Bulk import error for #{url}: #{e.message}"
-            { failed: { url: url, reason: "Internal error" } }
-          ensure
-            ActiveRecord::Base.connection_pool.release_connection
-          end
-        end.map(&:value)
+              metadata = VideoMetadataService.fetch(url)
+              clip = Clip.create(
+                user_id:       user_id,
+                url:           url,
+                platform:      metadata[:platform] || "other",
+                title:         metadata[:title] || url,
+                thumbnail_url: metadata[:thumbnail_url]
+              )
+              clip.persisted? ? { saved: clip_json(clip) } : { failed: { url: url, reason: clip.errors.full_messages.join(", ") } }
+            rescue ArgumentError => e
+              { failed: { url: url, reason: e.message } }
+            rescue StandardError => e
+              Rails.logger.error "Bulk import error for #{url}: #{e.message}"
+              { failed: { url: url, reason: "Internal error" } }
+            ensure
+              ActiveRecord::Base.connection_pool.release_connection
+            end
+          end.map(&:value)
+        end
 
         render json: {
           saved:      results.filter_map { |r| r[:saved] },
@@ -113,6 +117,8 @@ module Api
         render json: clip_json(clip.reload)
       rescue ActiveRecord::RecordNotFound
         render json: { error: "Not found" }, status: :not_found
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { error: e.record.errors.full_messages.join(", ") }, status: :unprocessable_entity
       end
 
       def destroy
