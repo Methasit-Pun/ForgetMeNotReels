@@ -13,13 +13,20 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
+// A GitHub app token expires after a few days; clear it rather than leaving a broken session.
+export function signedOutByServer(go = (path: string) => { window.location.href = path }) {
+  localStorage.removeItem('github_app_token')
+  localStorage.removeItem('github_access_token')
+  localStorage.removeItem('github_user')
+  go('/')
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response?.status === 401) {
       const { data } = await supabase.auth.getSession()
-      const hasGitHubSession = !!localStorage.getItem('github_user')
-      if (!data.session && !hasGitHubSession) window.location.href = '/'
+      if (!data.session) signedOutByServer()
     }
     return Promise.reject(error)
   }

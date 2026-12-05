@@ -174,6 +174,7 @@ import { useClipStore } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphLink, GraphNode } from '@/lib/buildGraphData'
 import { groupTopics } from '@/lib/topicGroups'
+import { webUrl } from '@/lib/webUrl'
 import {
   cameraFor, labelSpec, linkColor, linkWidth, neighbours, nodeColor, nodeVal, relatedClips,
   type Selection,
@@ -254,10 +255,7 @@ const PLATFORM_NAMES: Record<string, string> = {
   facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok',
 }
 
-// Only web addresses become links.
-const originalUrl = computed(() =>
-  /^https?:\/\//i.test(selectedClip.value?.url ?? '') ? selectedClip.value!.url : null
-)
+const originalUrl = computed(() => webUrl(selectedClip.value?.url))
 
 const metaLine = computed(() =>
   [selectedClip.value?.category, selectedClip.value?.creator].filter(Boolean).join(' \u00b7 ')
