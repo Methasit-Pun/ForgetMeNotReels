@@ -12,7 +12,7 @@ class ApplicationController < ActionController::API
     JWKS_MUTEX.synchronize do
       if @supabase_jwks.nil? || Time.now.to_i - @supabase_jwks_fetched_at.to_i > JWKS_TTL
         uri = URI("#{ENV['SUPABASE_URL']}/auth/v1/.well-known/jwks.json")
-        body = Net::HTTP.get(uri)
+        body = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 5, read_timeout: 5) { |http| http.get(uri.path).body }
         @supabase_jwks = JSON.parse(body, symbolize_names: true)
         @supabase_jwks_fetched_at = Time.now
       end
@@ -29,7 +29,9 @@ class ApplicationController < ActionController::API
       payload = JWT.decode(
         token, nil, true,
         algorithms: %w[ES256 RS256],
-        jwks: self.class.supabase_jwks
+        jwks: self.class.supabase_jwks,
+        iss: "#{ENV['SUPABASE_URL'].to_s.chomp('/')}/auth/v1", verify_iss: true,
+        aud: "authenticated", verify_aud: true
       ).first
       @current_user_id = payload["sub"]
       return
@@ -38,8 +40,11 @@ class ApplicationController < ActionController::API
     end
 
     # Try app-issued JWT (GitHub OAuth users)
+    key = ENV["SECRET_KEY_BASE"].to_s
+    return render_unauthorized if key.empty?
+
     payload = JWT.decode(
-      token, ENV["SECRET_KEY_BASE"], true,
+      token, key, true,
       algorithms: ["HS256"]
     ).first
 

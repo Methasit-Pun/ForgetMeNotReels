@@ -15,7 +15,8 @@ module AuthHelpers
   end
 
   def generate_token(user_id)
-    payload = { sub: user_id, exp: 1.hour.from_now.to_i }
+    # The same issuer and audience a real Supabase sign-in carries.
+    payload = { sub: user_id, exp: 1.hour.from_now.to_i, iss: "#{ENV['SUPABASE_URL']}/auth/v1", aud: "authenticated" }
     JWT.encode(payload, AuthHelpers::TEST_JWK.keypair, "RS256", { kid: AuthHelpers::TEST_JWK.kid })
   end
 

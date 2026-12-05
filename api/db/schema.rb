@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_05_000003) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_05_000004) do
   create_schema "auth"
   create_schema "extensions"
   create_schema "graphql"

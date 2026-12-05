@@ -8,6 +8,8 @@ module Api
       skip_before_action :authenticate!, only: %i[github_auth_url github_callback]
 
       STATE_TTL = 600 # 10 minutes
+      # App tokens cannot be revoked, so they are kept short-lived.
+      APP_TOKEN_TTL = 7.days
 
       GITHUB_ALLOWED_ERROR_DESCRIPTIONS = [
         "The code passed is incorrect or expired.",
@@ -98,7 +100,8 @@ module Api
       end
 
       def issue_app_token(user_id)
-        payload = { sub: user_id, iat: Time.now.to_i, exp: (Time.now + 30.days).to_i }
+        now = Time.now.to_i
+        payload = { sub: user_id, iat: now, exp: now + APP_TOKEN_TTL.to_i }
         JWT.encode(payload, ENV["SECRET_KEY_BASE"], "HS256")
       end
 
@@ -106,6 +109,8 @@ module Api
         uri  = URI("https://github.com/login/oauth/access_token")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
+        http.open_timeout = 5
+        http.read_timeout = 10
 
         req = Net::HTTP::Post.new(uri.path)
         req["Accept"] = "application/json"
@@ -132,6 +137,8 @@ module Api
         uri  = URI("https://api.github.com/user")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
+        http.open_timeout = 5
+        http.read_timeout = 10
 
         req = Net::HTTP::Get.new(uri.path)
         req["Authorization"] = "Bearer #{access_token}"

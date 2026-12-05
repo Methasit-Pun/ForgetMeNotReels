@@ -18,11 +18,21 @@ class VideoMetadataService
     IPAddr.new("192.168.0.0/16"),
     IPAddr.new("169.254.0.0/16"),
     IPAddr.new("0.0.0.0/8"),
+    IPAddr.new("100.64.0.0/10"),
+    IPAddr.new("192.0.0.0/24"),
+    IPAddr.new("198.18.0.0/15"),
+    IPAddr.new("224.0.0.0/4"),
+    IPAddr.new("240.0.0.0/4"),
+    IPAddr.new("::/128"),
     IPAddr.new("::1/128"),
-    IPAddr.new("fc00::/7")
+    IPAddr.new("fc00::/7"),
+    IPAddr.new("fe80::/10"),
+    IPAddr.new("ff00::/8")
   ].freeze
 
   BLOCKED_HOSTNAMES = /\A(localhost|ip6-localhost|ip6-loopback)\z/i
+
+  REQUEST_TIMEOUT = 5 # seconds
 
   # User-Agent used for og:image scraping fallback.
   SCRAPE_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)".freeze
@@ -63,30 +73,31 @@ class VideoMetadataService
     uri = URI.parse(url)
     raise ArgumentError, "URL must use http or https" unless %w[http https].include?(uri.scheme)
     raise ArgumentError, "URL is missing a host" if uri.host.blank?
-    raise ArgumentError, "Host not allowed" if uri.host.match?(BLOCKED_HOSTNAMES)
+    raise ArgumentError, "Host not allowed" if uri.hostname.match?(BLOCKED_HOSTNAMES)
 
-    begin
-      raise ArgumentError, "Private/reserved IP not allowed" if private_ip?(uri.host)
-    rescue IPAddr::InvalidAddressError
-      # hostname — resolve all IPs and check each to prevent DNS rebinding
-      addresses = Resolv.getaddresses(uri.host)
-      raise ArgumentError, "Could not resolve host" if addresses.empty?
-      addresses.each do |addr|
-        raise ArgumentError, "Private/reserved IP not allowed" if private_ip?(addr)
-      end
-    end
+    addresses = addresses_for(uri.hostname)
+    raise ArgumentError, "Could not resolve host" if addresses.empty?
+    raise ArgumentError, "Private/reserved IP not allowed" if addresses.any? { |a| private_ip?(a) }
 
     uri
   rescue URI::InvalidURIError
     raise ArgumentError, "Invalid URL"
   end
 
-  # Returns true if the given host/IP is in a private or reserved range.
-  private_class_method def self.private_ip?(host)
-    ip = IPAddr.new(host)
-    PRIVATE_IP_RANGES.any? { |r| r.include?(ip) }
+  # An address written as numbers is checked as it is; a name is looked up first.
+  private_class_method def self.addresses_for(host)
+    IPAddr.new(host)
+    [host]
   rescue IPAddr::InvalidAddressError
-    false
+    Resolv.getaddresses(host)
+  end
+
+  # Returns true if the given IP is in a private or reserved range.
+  private_class_method def self.private_ip?(address)
+    ip = IPAddr.new(address).native # reads ::ffff:127.0.0.1 as 127.0.0.1
+    PRIVATE_IP_RANGES.any? { |r| r.family == ip.family && r.include?(ip) }
+  rescue IPAddr::InvalidAddressError
+    true
   end
 
   private_class_method def self.fetch_youtube(url)
@@ -101,7 +112,8 @@ class VideoMetadataService
   private_class_method def self.fetch_youtube_title(video_id)
     response = HTTParty.get(
       "https://www.googleapis.com/youtube/v3/videos",
-      query: { id: video_id, key: ENV["YOUTUBE_API_KEY"], part: "snippet" }
+      query: { id: video_id, key: ENV["YOUTUBE_API_KEY"], part: "snippet" },
+      timeout: REQUEST_TIMEOUT
     )
     response.parsed_response.dig("items", 0, "snippet", "title")
   rescue StandardError
@@ -109,7 +121,7 @@ class VideoMetadataService
   end
 
   private_class_method def self.fetch_youtube_title_oembed(url)
-    response = HTTParty.get("https://www.youtube.com/oembed", query: { url: url })
+    response = HTTParty.get("https://www.youtube.com/oembed", query: { url: url }, timeout: REQUEST_TIMEOUT)
     response.success? ? response.parsed_response["title"] : nil
   rescue StandardError
     nil
@@ -138,7 +150,7 @@ class VideoMetadataService
   end
 
   private_class_method def self.fetch_oembed_with_token(endpoint, url, token)
-    response = HTTParty.get(endpoint, query: { url: url, access_token: token })
+    response = HTTParty.get(endpoint, query: { url: url, access_token: token }, timeout: REQUEST_TIMEOUT)
     return {} unless response.success?
 
     data = response.parsed_response
@@ -148,7 +160,7 @@ class VideoMetadataService
   end
 
   private_class_method def self.fetch_oembed(endpoint, url)
-    response = HTTParty.get(endpoint, query: { url: url })
+    response = HTTParty.get(endpoint, query: { url: url }, timeout: REQUEST_TIMEOUT)
     return {} unless response.success?
 
     data = response.parsed_response
@@ -169,7 +181,7 @@ class VideoMetadataService
         current_url,
         headers: { "User-Agent" => SCRAPE_UA },
         follow_redirects: false,
-        timeout: 5
+        timeout: REQUEST_TIMEOUT
       )
 
       if response.redirection?
@@ -205,7 +217,8 @@ class VideoMetadataService
 
     response = HTTParty.get(
       "https://www.googleapis.com/youtube/v3/videos",
-      query: { id: video_id, key: ENV["YOUTUBE_API_KEY"], part: "snippet" }
+      query: { id: video_id, key: ENV["YOUTUBE_API_KEY"], part: "snippet" },
+      timeout: REQUEST_TIMEOUT
     )
     response.parsed_response.dig("items", 0, "snippet", "description").presence
   rescue StandardError
@@ -218,7 +231,8 @@ class VideoMetadataService
 
     response = HTTParty.get(
       "https://graph.facebook.com/v18.0/instagram_oembed",
-      query: { url: url, access_token: token }
+      query: { url: url, access_token: token },
+      timeout: REQUEST_TIMEOUT
     )
     return nil unless response.success?
 
@@ -233,7 +247,8 @@ class VideoMetadataService
 
     response = HTTParty.get(
       "https://graph.facebook.com/v18.0/oembed_video",
-      query: { url: url, access_token: token }
+      query: { url: url, access_token: token },
+      timeout: REQUEST_TIMEOUT
     )
     return nil unless response.success?
 
@@ -244,25 +259,9 @@ class VideoMetadataService
 
   # Validates that a thumbnail URL uses an allowed scheme and does not point to a private host.
   private_class_method def self.safe_thumbnail_url?(url)
-    uri = URI.parse(url)
-    return false unless ALLOWED_THUMBNAIL_SCHEMES.include?(uri.scheme)
-    return false if uri.host.blank? || uri.host.match?(BLOCKED_HOSTNAMES)
-
-    begin
-      return false if private_ip?(uri.host)
-    rescue IPAddr::InvalidAddressError
-      # hostname — resolve all IPs and check each
-      begin
-        addresses = Resolv.getaddresses(uri.host)
-        return false if addresses.empty?
-        return false if addresses.any? { |addr| private_ip?(addr) }
-      rescue StandardError
-        return false
-      end
-    end
-
+    parse_and_validate_url!(url)
     true
-  rescue URI::InvalidURIError
+  rescue ArgumentError
     false
   end
 end
