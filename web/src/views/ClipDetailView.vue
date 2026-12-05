@@ -1,7 +1,7 @@
 <template>
   <div class="detail-page">
     <div class="detail-inner">
-    <router-link to="/clips" class="back-link">← Back</router-link>
+    <router-link :to="backTo" class="back-link">{{ fromGraph ? '← Back to graph' : '← Back' }}</router-link>
 
     <nav v-if="topic && topicIndex >= 0" class="topic-nav" aria-label="Clips in this topic">
       <span>#{{ topic }} · {{ topicIndex + 1 }} of {{ topicClips.length }}</span>
@@ -40,11 +40,8 @@
           <p class="summary-text">{{ clip.ai_summary }}</p>
         </div>
 
-        <label class="field-label">Lesson learned</label>
-        <textarea ref="lessonEl" v-model="lesson" class="field-input lesson-input" placeholder="What did you learn from this?" @input="growLesson" />
-
-        <label class="field-label">Next step action</label>
-        <textarea v-model="nextAction" class="field-input" rows="3" placeholder="What will you do with this?" />
+        <label class="field-label" for="lesson">Lesson learned</label>
+        <textarea id="lesson" ref="lessonEl" v-model="lesson" class="field-input lesson-input" rows="2" placeholder="What did you learn from this?" @input="growLesson" />
 
         <label class="field-label">Tags</label>
         <div class="tag-editor">
@@ -104,10 +101,17 @@ const notFound      = ref(false)
 const topic      = computed(() => (typeof route.query.tag === 'string' ? route.query.tag : ''))
 const topicClips = computed(() => store.clips.filter((c) => c.tags.includes(topic.value)))
 const topicIndex = computed(() => topicClips.value.findIndex((c) => c.id === id.value))
-const topicLink  = (i: number) => ({ path: `/clips/${topicClips.value[i]!.id}`, query: { tag: topic.value } })
+const topicLink  = (i: number) => ({ path: `/clips/${topicClips.value[i]!.id}`, query: { ...route.query } })
+
+// Opened from the graph, Back returns to the node that was selected there.
+const fromGraph = computed(() => route.query.from === 'graph')
+const backTo = computed(() =>
+  fromGraph.value
+    ? { path: '/graph', query: { node: topic.value ? `tag-${topic.value}` : `clip-${id.value}` } }
+    : '/clips'
+)
 const lessonEl      = ref<HTMLTextAreaElement | null>(null)
 const lesson        = ref('')
-const nextAction    = ref('')
 const editTags      = ref<string[]>([])
 const newTag        = ref('')
 const saving        = ref(false)
@@ -127,7 +131,7 @@ function growLesson() {
   const el = lessonEl.value
   if (!el) return
   el.style.height = 'auto'
-  el.style.height = el.scrollHeight + 'px'
+  el.style.height = el.scrollHeight + el.offsetHeight - el.clientHeight + 'px'
 }
 
 function applyAutoTags(text: string) {
@@ -160,7 +164,6 @@ async function load(clipId: string) {
   if (clipId !== id.value) return   // already moved on
   if (!found) { notFound.value = true; return }
   lesson.value        = found.lesson ?? ''
-  nextAction.value    = found.next_action ?? ''
   editTags.value      = [...found.tags]
   currentStatus.value = found.status ?? 'unseen'
   await nextTick()
@@ -204,7 +207,7 @@ function removeTag(name: string) {
 async function save() {
   saving.value = true
   try {
-    await store.updateClip(id.value, { lesson: lesson.value, next_action: nextAction.value, tags: editTags.value })
+    await store.updateClip(id.value, { lesson: lesson.value, tags: editTags.value })
     await tagStore.fetchTags()
   } finally {
     saving.value = false
@@ -271,8 +274,9 @@ async function copyCaption() {
 .field-label { display: block; font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
 .field-label--inline { margin-bottom: 0; }
 .field-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 6px; padding: 10px; font-size: 14px; font-family: inherit; resize: none; margin-bottom: 16px; box-sizing: border-box; transition: border-color 0.15s; overflow: hidden; }
-.lesson-input { min-height: 220px; }
 .field-input:focus { outline: none; border-color: #555; }
+.lesson-input { display: block; background: #151515; border-color: #262626; border-left: 3px solid #ff4444; border-radius: 0 8px 8px 0; padding: 12px 14px; line-height: 1.7; }
+.lesson-input:focus { border-color: #555; border-left-color: #ff4444; }
 .field-input::placeholder { color: #444; }
 .tag-editor { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
 .tag-input { background: #1a1a1a; border: 1px solid #333; color: #eee; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-family: inherit; transition: border-color 0.15s; }

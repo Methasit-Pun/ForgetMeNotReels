@@ -64,6 +64,48 @@ describe('reading the scripts of a topic', () => {
     expect(wrapper.find('.topic-next').exists()).toBe(false)
   })
 
+  const back = () => wrapper.find('.back-link')
+
+  it('goes back to the graph, on the topic being read, from any of its clips', async () => {
+    await open('/clips/1?tag=design&from=graph')
+    expect(back().attributes('href')).toBe('/graph?node=tag-design')
+
+    await wrapper.find('.topic-next').trigger('click')
+    await flushPromises()
+    expect(back().text()).toBe('← Back to graph')
+    expect(back().attributes('href')).toBe('/graph?node=tag-design')
+  })
+
+  it('goes back to the graph, on the clip, when its script was opened from there', async () => {
+    await open('/clips/1?from=graph')
+    expect(back().attributes('href')).toBe('/graph?node=clip-1')
+  })
+
+  it('goes back to the clip list otherwise', async () => {
+    await open('/clips/1')
+    expect(back().text()).toBe('← Back')
+    expect(back().attributes('href')).toBe('/clips')
+  })
+
+  it('has a compact lesson box and no next step action', async () => {
+    await open('/clips/1')
+    const boxes = wrapper.findAll('textarea')
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0]!.attributes()).toMatchObject({ id: 'lesson', rows: '2' })
+    expect(wrapper.find('label[for="lesson"]').text()).toBe('Lesson learned')
+    expect(wrapper.text()).not.toContain('Next step action')
+  })
+
+  it('saves notes without touching a next action saved earlier', async () => {
+    mockApi.patch.mockResolvedValue({ data: CLIPS[0] })
+    await open('/clips/1')
+    await wrapper.find('#lesson').setValue('Shorter lesson')
+    await wrapper.find('.save-btn').trigger('click')
+    await flushPromises()
+
+    expect(mockApi.patch.mock.calls[0]![1]).toEqual({ lesson: 'Shorter lesson', tags: ['design'] })
+  })
+
   it('has no topic navigation when a clip is opened on its own', async () => {
     await open('/clips/1')
     expect(title()).toBe('Title 1')

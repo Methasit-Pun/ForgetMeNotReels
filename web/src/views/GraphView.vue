@@ -46,7 +46,7 @@
           <div v-if="!selectedNode" class="sidebar-hint">
             <h2 class="panel-title">Knowledge map</h2>
             <p class="help">
-              Dots are clips and labelled nodes are topics. Similar colours share related keywords.
+              White nodes are hashtags and coloured dots are clips. Clips with similar colours share related keywords.
               Click either one, or pick a topic below. Drag to rotate, scroll to zoom.
             </p>
             <div class="label">Topics</div>
@@ -70,7 +70,7 @@
             </div>
 
             <div class="actions">
-              <router-link :to="`/clips/${selectedClip.id}`" class="btn primary">Read script</router-link>
+              <router-link :to="`/clips/${selectedClip.id}?from=graph`" class="btn primary">Read script</router-link>
               <a v-if="originalUrl" class="btn" :href="originalUrl" target="_blank" rel="noopener noreferrer">
                 {{ PLATFORM_NAMES[selectedClip.platform] ?? 'Original' }} &#8599;
               </a>
@@ -79,11 +79,6 @@
             <template v-if="selectedClip.lesson">
               <div class="label">Lesson</div>
               <p class="panel-lesson">{{ lessonText(selectedClip.lesson) }}</p>
-            </template>
-
-            <template v-if="selectedClip.next_action">
-              <div class="label">Next action</div>
-              <p class="panel-text">{{ selectedClip.next_action }}</p>
             </template>
 
             <template v-if="selectedClip.ai_summary">
@@ -172,7 +167,9 @@
 import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import ForceGraph3D from '3d-force-graph'
 import SpriteText from 'three-spritetext'
+import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
+import { nodeMemory } from '@/lib/graphMemory'
 import { useClipStore } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphLink, GraphNode } from '@/lib/buildGraphData'
@@ -184,8 +181,11 @@ import {
 
 const PANEL_OPEN = 354   // 320px panel + 34px toggle
 const PANEL_CLOSED = 34
+const HASHTAG_COLOR = '#eeeeee'
 
 const clipStore = useClipStore()
+const route = useRoute()
+const router = useRouter()
 
 const loading     = ref(true)
 const canvasRef   = ref<HTMLElement | null>(null)
@@ -209,14 +209,13 @@ const visibleClips = computed(() =>
   clipStore.clips.filter(c => !hidden.value.has(topics.value.clipGroup(c) ?? ''))
 )
 
-// The same node objects are reused between filters, so the layout does not jump.
-const nodeCache = new Map<string, GraphNode>()
+// The same node objects are reused between filters and visits, so the layout does not jump.
 const graphData = computed(() => {
   const data = buildGraphData(visibleClips.value)
   data.nodes = data.nodes.map(node => {
-    const cached = nodeCache.get(node.id)
+    const cached = nodeMemory.get(node.id)
     if (cached) return Object.assign(cached, node)
-    nodeCache.set(node.id, node)
+    nodeMemory.set(node.id, node)
     return node
   })
   return data
@@ -244,7 +243,7 @@ function clipsForTag(tag: string) {
 function readingStart(tag: string) {
   const list = clipsForTag(tag)
   const first = list.find(c => c.transcript) ?? list[0]
-  return first ? `/clips/${first.id}?tag=${encodeURIComponent(tag)}` : null
+  return first ? `/clips/${first.id}?tag=${encodeURIComponent(tag)}&from=graph` : null
 }
 
 // Imported lessons end with their caveat; the design shows it separately.
@@ -276,7 +275,8 @@ function openTag(tag: string) {
 }
 
 function colorOfNode(node: GraphNode): string {
-  if (node.type === 'tag') return topics.value.tagColor(node.label)
+  // Hashtags are white, so they never look like a clip.
+  if (node.type === 'tag') return HASHTAG_COLOR
   return topics.value.clipColor(clipStore.clips.find(c => c.id === node.clipId) ?? { tags: [] })
 }
 
@@ -328,10 +328,10 @@ function fit() {
   graphInstance?.zoomToFit(duration(700), 60)
 }
 
-function focus(node: GraphNode) {
+function focus(node: GraphNode, ms = 900) {
   const { x, y, z } = node as GraphNode & { x?: number; y?: number; z?: number }
   if (x === undefined || y === undefined || z === undefined) return
-  graphInstance?.cameraPosition(cameraFor({ x, y, z }, node.type), node as GraphNode & { x: number; y: number; z: number }, duration(900))
+  graphInstance?.cameraPosition(cameraFor({ x, y, z }, node.type), node as GraphNode & { x: number; y: number; z: number }, duration(ms))
 }
 
 function select(node: GraphNode | null, move = true) {
@@ -341,6 +341,9 @@ function select(node: GraphNode | null, move = true) {
   resize()
   paint()
   if (node && move) focus(node)
+  // The address remembers the selection, so Back returns to it.
+  const query = node ? { node: node.id } : {}
+  if (route.query.node !== query.node) router.replace({ query })
 }
 
 function showAll() {
@@ -368,6 +371,8 @@ function initGraph() {
   if (!canvasRef.value) return
 
   fitted = false
+  // Coming back, every node still has its place, so the layout is left as it was.
+  const settled = graphData.value.nodes.every(n => 'x' in n)
   graphInstance = new ForceGraph3D(canvasRef.value)
     .graphData(graphData.value)
     .backgroundColor('#0d0d0d')
@@ -377,13 +382,14 @@ function initGraph() {
     .nodeVal((node: object) => nodeVal(node as GraphNode))
     .nodeThreeObjectExtend(true)
     .linkOpacity(0.25)
-    .cooldownTime(6000)
+    .cooldownTime(settled ? 0 : 6000)
     .onNodeClick((node: object) => select(node as GraphNode))
     .onBackgroundClick(() => select(null, false))
     .onNodeHover((node: object | null) => {
       hovered.value = node ? (node as GraphNode) : null
     })
     .onEngineStop(() => {
+      graphInstance?.cooldownTime(6000)
       if (fitted) return
       fitted = true
       if (selectedNode.value) focus(selectedNode.value)
@@ -391,12 +397,18 @@ function initGraph() {
     })
   paint()
   resize()
+
+  const wanted = graphData.value.nodes.find(n => n.id === route.query.node)
+  if (wanted) {
+    select(wanted, false)
+    focus(wanted, 0)
+  }
 }
 
 watch(graphData, (data) => {
   graphInstance?.graphData(data)
-  const kept = data.nodes.find(n => n.id === selectedNode.value?.id) ?? null
-  select(kept, false)
+  if (!selectedNode.value) return
+  select(data.nodes.find(n => n.id === selectedNode.value?.id) ?? null, false)
 })
 
 watch(canvasRef, async (el) => {

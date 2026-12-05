@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { config, mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import GraphView from '@/views/GraphView.vue'
+import { nodeMemory } from '@/lib/graphMemory'
 
 // Mock 3d-force-graph (jsdom has no WebGL). Every method is chainable and remembers its arguments.
 const graph = vi.hoisted(() => {
@@ -47,7 +48,7 @@ const mockApi = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(),
 vi.mock('@/lib/axios', () => ({ default: mockApi }))
 
 function makeRouter() {
-  return createRouter({ history: createWebHistory(), routes: [{ path: '/:p(.*)', component: { template: '<div/>' } }] })
+  return createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)', component: { template: '<div/>' } }] })
 }
 
 const clip = (id: string, title: string, tags: string[], lesson: string | null = null) => ({
@@ -63,10 +64,14 @@ const CLIPS = [
 ]
 
 let wrapper: VueWrapper
+let router: Router
 
-async function mountGraph(clips: Record<string, unknown>[] = CLIPS) {
+async function mountGraph(clips: Record<string, unknown>[] = CLIPS, path = '/graph') {
   mockApi.get.mockResolvedValue({ data: { clips, meta: { total: clips.length, page: 1, per_page: 100, pages: 1 } } })
-  wrapper = mount(GraphView, { global: { plugins: [makeRouter()] } })
+  router = makeRouter()
+  router.push(path)
+  await router.isReady()
+  wrapper = mount(GraphView, { global: { plugins: [router] } })
   await flushPromises()
   return wrapper
 }
@@ -90,6 +95,7 @@ describe('GraphView', () => {
     config.global.plugins = [pinia]
     vi.clearAllMocks()
     graph.reset()
+    nodeMemory.clear()
   })
 
   afterEach(() => {
@@ -189,17 +195,60 @@ describe('GraphView', () => {
     expect(graph.calls._destructor).toHaveLength(1)
   })
 
+  describe('coming back to the graph', () => {
+    const settleAll = () => (graph.calls.graphData![0]![0] as any).nodes.forEach((n: any, i: number) => Object.assign(n, { x: 100 + i, y: 0, z: 0 }))
+
+    it('keeps the selection in the address', async () => {
+      await mountGraph()
+      await clickNode('tag-design')
+      expect(router.currentRoute.value.query).toEqual({ node: 'tag-design' })
+
+      graph.last('onBackgroundClick')()
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({})
+    })
+
+    it('selects the node named in the address', async () => {
+      await mountGraph(CLIPS, '/graph?node=tag-design')
+      expect(wrapper.find('.panel-title').text()).toBe('#design')
+      expect(colorOf('clip-3')).toBe('#2b2b2b')
+    })
+
+    it('shows the same layout, already zoomed in, without animating', async () => {
+      await mountGraph()
+      settleAll()
+      await clickNode('tag-design')
+      wrapper.unmount()
+      graph.reset()
+
+      await mountGraph(CLIPS, '/graph?node=tag-design')
+
+      expect(node('tag-design').x).toBe(100)
+      expect(graph.calls.cooldownTime![0]).toEqual([0])
+      expect(graph.calls.cameraPosition!.at(-1)).toEqual([{ x: 270, y: 0, z: 0 }, node('tag-design'), 0])
+
+      graph.last('onEngineStop')()
+      expect(graph.calls.cooldownTime!.at(-1)).toEqual([6000])
+    })
+  })
+
   describe('topic groups', () => {
     const latest = () => graph.calls.graphData!.at(-1)![0] as { nodes: any[] }
     const ids = () => latest().nodes.map((n) => n.id).sort()
     const legend = (name: string) => wrapper.findAll('.legend-chip').find((chip) => chip.text() === name)!
 
-    it('colours clips and topics by related keywords, not by source', async () => {
+    it('colours clips by related keywords, not by source', async () => {
       await mountGraph()
-      expect(colorOf('clip-1')).toBe(colorOf('tag-design'))
-      expect(colorOf('clip-3')).toBe(colorOf('tag-money'))
+      expect(colorOf('clip-1')).toBe(colorOf('clip-2'))
       expect(colorOf('clip-1')).not.toBe(colorOf('clip-3'))
       expect(colorOf('clip-1')).not.toBe('#1877F2')
+    })
+
+    it('gives every hashtag the same white, unlike any clip', async () => {
+      await mountGraph()
+      expect(colorOf('tag-design')).toBe('#eeeeee')
+      expect(colorOf('tag-money')).toBe('#eeeeee')
+      expect(colorOf('clip-1')).not.toBe('#eeeeee')
     })
 
     it('lists the groups in a legend', async () => {
@@ -259,7 +308,7 @@ describe('GraphView', () => {
       expect(wrapper.find('.panel-lesson').text()).toBe('Keep it simple.')
       expect(wrapper.find('.panel-note').text()).toBe('Note: captions are rough.')
       expect(wrapper.findAll('.tag-chip').map((chip) => chip.text())).toEqual(['#design', '#colour'])
-      expect(wrapper.text()).toContain('Try it on Monday')
+      expect(wrapper.text()).not.toContain('Try it on Monday')
       expect(wrapper.find('.sidebar-panel img').exists()).toBe(false)
     })
 
@@ -269,7 +318,7 @@ describe('GraphView', () => {
 
       const [script, original] = wrapper.findAll('.actions a')
       expect(script!.text()).toBe('Read script')
-      expect(script!.attributes('href')).toBe('/clips/1')
+      expect(script!.attributes('href')).toBe('/clips/1?from=graph')
       expect(original!.text()).toBe('Facebook ↗')
       expect(original!.attributes()).toMatchObject({ href: FULL[0]!.url, target: '_blank', rel: 'noopener noreferrer' })
     })
@@ -287,14 +336,14 @@ describe('GraphView', () => {
       expect(wrapper.find('.panel-title').text()).toBe('#design')
       expect(wrapper.find('.panel-meta').text()).toBe('2 clips')
       expect(wrapper.find('.actions a').text()).toBe('Read these scripts')
-      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/1?tag=design')
+      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/1?tag=design&from=graph')
       expect(wrapper.find('.sidebar-panel').text()).toContain('Show the work.')
     })
 
     it('starts reading a topic at its first clip that has a script', async () => {
       await mountGraph([FULL[0]!, { ...FULL[1]!, transcript: 'words' }])
       await clickNode('tag-design')
-      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/2?tag=design')
+      expect(wrapper.find('.actions a').attributes('href')).toBe('/clips/2?tag=design&from=graph')
     })
 
     it('lists the topics, most used first, when nothing is selected', async () => {
