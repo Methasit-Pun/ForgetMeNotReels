@@ -15,24 +15,42 @@
         <div v-else ref="canvasRef" class="graph-3d" />
       </div>
 
-      <!-- Stats counter -->
-      <div v-if="!loading && !empty" class="graph-overlay">
-        {{ visibleClips.length }} clips &middot; {{ tagCount }} tags
-      </div>
+      <!-- Main topics, their sub-topics, and the size of what is drawn -->
+      <div v-if="!loading && !empty" class="topbar">
+        <div v-if="mains.length" class="mains" role="group" aria-label="Main topics">
+          <button
+            v-for="main in mains"
+            :key="main.name"
+            type="button"
+            class="chip main-chip"
+            :style="{ '--tone': main.color }"
+            :aria-pressed="topicKey === main.name"
+            @click="chooseTopic(main.name)"
+          >
+            <span class="dot" :style="{ background: main.color }" />{{ main.name }}
+            <span class="count">{{ main.size }}</span>
+          </button>
+          <button
+            type="button"
+            class="chip main-chip all-chip"
+            :aria-pressed="topicKey === ALL_TOPICS"
+            title="Draw every clip and keyword. This can be slow with a large library."
+            @click="chooseTopic(ALL_TOPICS)"
+          >All <span class="count">{{ clipStore.clips.length }}</span></button>
+        </div>
 
-      <div v-if="!loading && legend.length" class="legend" aria-label="Show or hide topic groups">
-        <button
-          v-for="group in legend"
-          :key="group.name"
-          type="button"
-          class="chip legend-chip"
-          :class="{ off: hidden.has(group.name) }"
-          :aria-pressed="!hidden.has(group.name)"
-          :title="group.tags.join(', ')"
-          @click="toggleGroup(group.name)"
-        >
-          <span class="dot" :style="{ background: group.color }" />{{ group.name }}
-        </button>
+        <div v-if="activeMain" class="subs" role="group" :aria-label="`Sub-topics of ${activeMain.name}`">
+          <button
+            v-for="tag in subShown"
+            :key="tag"
+            type="button"
+            class="chip sub-chip"
+            @click="openTag(tag)"
+          >#{{ tag }}</button>
+          <button v-if="subMore" type="button" class="chip sub-chip more" @click="openPanel">+{{ subMore }} more</button>
+        </div>
+
+        <div class="stats">{{ visibleClips.length }} clips &middot; {{ tagCount }} tags</div>
       </div>
 
       <!-- Right Sidebar -->
@@ -52,10 +70,10 @@
           <div v-if="!selectedNode" class="sidebar-hint">
             <h2 class="panel-title">Knowledge map</h2>
             <p class="help">
-              White nodes are hashtags and coloured dots are clips. Clips with similar colours share related keywords.
-              Click either one, or pick a topic below. Drag to rotate, scroll to zoom.
+              White nodes are keywords and coloured dots are clips. Pick a main topic above to see its clips,
+              or choose All to draw everything. Click any node, or pick a sub-topic below. Drag to rotate, scroll to zoom.
             </p>
-            <div class="label">Topics</div>
+            <div class="label">{{ activeMain ? `Sub-topics of ${activeMain.name}` : 'Topics' }}</div>
             <div class="chips">
               <button
                 v-for="tag in shownTopics"
@@ -79,7 +97,7 @@
             <button type="button" class="btn all-topics" @click="showAll">&larr; All topics</button>
             <h2 class="panel-title">{{ selectedClip.title ?? selectedClip.url }}</h2>
             <div v-if="metaLine" class="panel-meta">
-              <span class="dot" :style="{ background: topics.clipColor(selectedClip) }" />{{ metaLine }}
+              <span class="dot" :style="{ background: clipColor(selectedClip) }" />{{ metaLine }}
             </div>
 
             <div class="actions">
@@ -119,7 +137,7 @@
               <ul class="lesson-list">
                 <li v-for="clip in related" :key="clip.id">
                   <button type="button" class="clip-row" @click="openClip(clip.id)">
-                    <small><span class="dot" :style="{ background: topics.clipColor(clip) }" />{{ clip.title ?? clip.url }}</small>
+                    <small><span class="dot" :style="{ background: clipColor(clip) }" />{{ clip.title ?? clip.url }}</small>
                     <span v-if="clip.lesson">{{ lessonText(clip.lesson) }}</span>
                   </button>
                 </li>
@@ -143,7 +161,7 @@
             <ul class="lesson-list">
               <li v-for="clip in clipsForTag(selectedNode.label)" :key="clip.id">
                 <button type="button" class="clip-row" @click="openClip(clip.id)">
-                  <small><span class="dot" :style="{ background: topics.clipColor(clip) }" />{{ clip.title ?? clip.url }}</small>
+                  <small><span class="dot" :style="{ background: clipColor(clip) }" />{{ clip.title ?? clip.url }}</small>
                   <span v-if="clip.lesson">{{ lessonText(clip.lesson) }}</span>
                 </button>
               </li>
@@ -178,10 +196,10 @@ import SpriteText from 'three-spritetext'
 import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import { nodeMemory } from '@/lib/graphMemory'
-import { useClipStore } from '@/stores/clips'
+import { useClipStore, type Clip } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphLink, GraphNode } from '@/lib/buildGraphData'
-import { groupTopics } from '@/lib/topicGroups'
+import { ALL_TOPICS, DEFAULT_TOPIC, groupMainTopics } from '@/lib/mainTopics'
 import { useFoldedList } from '@/lib/foldList'
 import { webUrl } from '@/lib/webUrl'
 import {
@@ -193,6 +211,8 @@ const PANEL_OPEN = 354   // 320px panel + 34px toggle
 const PANEL_CLOSED = 34
 const SHEET_SHARE = 0.5   // on phones the panel slides up over this much of the graph
 const HASHTAG_COLOR = '#eeeeee'
+const SUB_LIMIT = 15      // keywords drawn for one main topic, the most used first
+const SUB_SHOWN = 8       // keywords listed in the top bar
 
 const clipStore = useClipStore()
 const route = useRoute()
@@ -214,17 +234,30 @@ let focusedTag: string | null = null   // while set, only this tag and its clips
 let aspect = 1
 let fitted = false
 
-const hidden = ref(new Set<string>())   // categories switched off in the legend
-// Grouped from every clip, so colours stay put while groups are switched off.
-const topics = computed(() => groupTopics(clipStore.clips))
-const legend = computed(() => topics.value.groups.filter(group => group.size > 0))
+// Every clip is sorted into main topics once, so colours stay put as the view changes.
+const topics = computed(() => groupMainTopics(clipStore.clips))
+const mains = computed(() => topics.value.mains)
+const chosen = ref(typeof route.query.topic === 'string' ? route.query.topic : DEFAULT_TOPIC)
+// A topic that no longer exists falls back to the first one, or to everything when there is none.
+const topicKey = computed(() => {
+  if (chosen.value === ALL_TOPICS) return ALL_TOPICS
+  return mains.value.find(main => main.name === chosen.value)?.name ?? mains.value[0]?.name ?? ALL_TOPICS
+})
+const activeMain = computed(() => mains.value.find(main => main.name === topicKey.value) ?? null)
+const subTags = computed(() => activeMain.value?.tags.slice(0, SUB_LIMIT) ?? [])
+const subShown = computed(() => subTags.value.slice(0, SUB_SHOWN))
+const subMore = computed(() => Math.max(0, subTags.value.length - SUB_SHOWN))
+const subSet = computed(() => new Set(subTags.value))
+const clipColor = (clip: Pick<Clip, 'tags'>) => topics.value.clipColor(clip, topicKey.value)
+
+// A main topic draws only its clips and its keywords; All draws everything.
 const visibleClips = computed(() =>
-  clipStore.clips.filter(c => !hidden.value.has(topics.value.clipGroup(c) ?? ''))
+  activeMain.value ? clipStore.clips.filter(c => c.tags.some(tag => subSet.value.has(tag))) : clipStore.clips
 )
 
 // The same node objects are reused between filters and visits, so the layout does not jump.
 const graphData = computed(() => {
-  const data = buildGraphData(visibleClips.value)
+  const data = buildGraphData(visibleClips.value, activeMain.value ? subSet.value : undefined)
   data.nodes = data.nodes.map(node => {
     const cached = nodeMemory.get(node.id)
     if (cached) return Object.assign(cached, node)
@@ -290,7 +323,7 @@ function openTag(tag: string) {
 function colorOfNode(node: GraphNode): string {
   // Hashtags are white, so they never look like a clip.
   if (node.type === 'tag') return HASHTAG_COLOR
-  return topics.value.clipColor(clipStore.clips.find(c => c.id === node.clipId) ?? { tags: [] })
+  return clipColor(clipStore.clips.find(c => c.id === node.clipId) ?? { tags: [] })
 }
 
 const related = computed(() =>
@@ -381,7 +414,7 @@ function select(node: GraphNode | null, move = true) {
   paint()
   if (node && move) focus(node)
   // The address remembers the selection, so Back returns to it.
-  const query = node ? { node: node.id } : {}
+  const query = { ...topicQuery(), ...(node ? { node: node.id } : {}) }
   if (route.query.node !== query.node) router.replace({ query })
 }
 
@@ -395,10 +428,20 @@ function openClip(clipId: string) {
   if (node) select(node)
 }
 
-function toggleGroup(name: string) {
-  const next = new Set(hidden.value)
-  if (!next.delete(name)) next.add(name)
-  hidden.value = next
+// The default topic keeps the address clean.
+const topicQuery = () => (topicKey.value === DEFAULT_TOPIC ? {} : { topic: topicKey.value })
+
+function chooseTopic(name: string) {
+  if (name === topicKey.value) return
+  chosen.value = name
+  fitted = false   // frame the new view once its layout has settled
+  focusedTag = null
+  router.replace({ query: topicQuery() })
+}
+
+function openPanel() {
+  sidebarOpen.value = true
+  resize()
 }
 
 function toggleSidebar() {
@@ -420,6 +463,7 @@ function initGraph() {
     .nodeLabel(() => '')
     .nodeVal((node: object) => nodeVal(node as GraphNode))
     .nodeThreeObjectExtend(true)
+    .nodeResolution(4)   // plain spheres are enough at this size and keep a big graph light
     .linkOpacity(0.25)
     .cooldownTime(settled ? 0 : 6000)
     .onNodeClick((node: object) => select(node as GraphNode))
@@ -473,6 +517,15 @@ onMounted(async () => {
   if (clipStore.clips.length === 0) {
     await clipStore.fetchClips()
   }
+  // A link to a node outside the default topic opens the view that holds it.
+  const wanted = route.query.node
+  if (typeof wanted === 'string') {
+    const clipId = wanted.startsWith('clip-') ? wanted.slice(5) : null
+    const reachable = clipId
+      ? visibleClips.value.some(c => c.id === clipId)
+      : subSet.value.has(wanted.replace(/^tag-/, ''))
+    if (!reachable) chosen.value = ALL_TOPICS
+  }
   loading.value = false
 })
 </script>
@@ -516,16 +569,6 @@ onMounted(async () => {
 .empty-link { color: #ff4444; text-decoration: none; font-size: 13px; }
 .empty-link:hover { text-decoration: underline; }
 
-.graph-overlay {
-  position: absolute;
-  top: 14px;
-  left: 24px;
-  font-size: 11px;
-  color: #808080;
-  pointer-events: none;
-  z-index: 5;
-}
-
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 2px solid #ff4444; outline-offset: 2px; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
@@ -544,18 +587,31 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ff4444; outline-offs
 }
 .chip:hover { color: #eee; border-color: #444; }
 
-/* Topic group legend */
-.legend {
+/* Main topics, sub-topics and counts */
+.topbar {
   position: absolute;
+  top: 12px;
   left: 14px;
-  bottom: 14px;
   z-index: 15;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
   max-width: calc(100% - 380px);
 }
-.legend-chip.off { opacity: 0.4; }
+.mains, .subs { display: flex; flex-wrap: wrap; gap: 6px; }
+.main-chip { padding: 4px 12px; font-size: 13px; transition: color 0.15s, border-color 0.15s, background 0.15s; }
+.main-chip .count { color: #666; font-variant-numeric: tabular-nums; }
+.main-chip[aria-pressed='true'] {
+  color: #eee;
+  border-color: var(--tone, #888);
+  background: color-mix(in srgb, var(--tone, #888) 16%, #151515);
+}
+.main-chip[aria-pressed='true'] .count { color: #a0a0a0; }
+.all-chip { margin-left: 4px; }
+.all-chip[aria-pressed='true'] { --tone: #eeeeee; }
+.sub-chip { background: transparent; padding: 1px 9px; font-size: 11px; color: #808080; }
+.sub-chip.more { border-style: dashed; }
+.stats { font-size: 11px; color: #808080; pointer-events: none; font-variant-numeric: tabular-nums; }
 
 /* Side panel */
 .graph-sidebar {
@@ -688,18 +744,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ff4444; outline-offs
 .tooltip-lesson, .tooltip-count { color: #a0a0a0; }
 
 @media (max-width: 760px) {
-  .graph-overlay { left: 14px; top: 10px; }
-  /* One swipeable row, so the legend never covers the graph. */
-  .legend {
-    top: 34px;
-    bottom: auto;
-    right: 14px;
-    max-width: none;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .legend-chip { flex-shrink: 0; min-height: 32px; }
+  /* Swipeable rows, so the topics never cover the graph. */
+  .topbar { top: 10px; right: 14px; max-width: none; }
+  .mains, .subs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .main-chip, .sub-chip { flex-shrink: 0; min-height: 32px; }
 
   /* The side panel becomes a bottom sheet. Its height matches SHEET_SHARE. */
   .graph-sidebar, .graph-sidebar.open {

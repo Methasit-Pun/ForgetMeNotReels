@@ -19,7 +19,8 @@ export interface GraphData {
   links: GraphLink[]
 }
 
-export function buildGraphData(clips: Clip[]): GraphData {
+// With `only`, just those hashtags are drawn, which keeps a focused view small.
+export function buildGraphData(clips: Clip[], only?: ReadonlySet<string>): GraphData {
   const nodes: GraphNode[] = []
   const links: GraphLink[] = []
   const tagCounts = new Map<string, number>()
@@ -33,6 +34,7 @@ export function buildGraphData(clips: Clip[]): GraphData {
       platform: clip.platform,
     })
     for (const tag of clip.tags) {
+      if (only && !only.has(tag)) continue
       tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
       links.push({ source: `clip-${clip.id}`, target: `tag-${tag}` })
     }

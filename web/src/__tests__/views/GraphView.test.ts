@@ -13,7 +13,7 @@ const graph = vi.hoisted(() => {
     'graphData', 'backgroundColor', 'showNavInfo', 'nodeId', 'nodeLabel', 'nodeColor', 'nodeVal',
     'nodeThreeObject', 'nodeThreeObjectExtend', 'linkColor', 'linkWidth', 'linkOpacity', 'cooldownTime',
     'onNodeClick', 'onNodeHover', 'onBackgroundClick', 'onEngineStop', 'width', 'height',
-    'cameraPosition', 'zoomToFit', 'pauseAnimation', '_destructor', 'nodeVisibility', 'linkVisibility',
+    'cameraPosition', 'zoomToFit', 'pauseAnimation', '_destructor', 'nodeVisibility', 'linkVisibility', 'nodeResolution',
   ]
   for (const name of methods) {
     instance[name] = (...args: unknown[]) => {
@@ -66,7 +66,7 @@ const CLIPS = [
 let wrapper: VueWrapper
 let router: Router
 
-async function mountGraph(clips: Record<string, unknown>[] = CLIPS, path = '/graph') {
+async function mountGraph(clips: Record<string, unknown>[] = CLIPS, path = '/graph?topic=all') {
   mockApi.get.mockResolvedValue({ data: { clips, meta: { total: clips.length, page: 1, per_page: 100, pages: 1 } } })
   router = makeRouter()
   router.push(path)
@@ -202,15 +202,15 @@ describe('GraphView', () => {
     it('keeps the selection in the address', async () => {
       await mountGraph()
       await clickNode('tag-design')
-      expect(router.currentRoute.value.query).toEqual({ node: 'tag-design' })
+      expect(router.currentRoute.value.query).toEqual({ topic: 'all', node: 'tag-design' })
 
       graph.last('onBackgroundClick')()
       await flushPromises()
-      expect(router.currentRoute.value.query).toEqual({})
+      expect(router.currentRoute.value.query).toEqual({ topic: 'all' })
     })
 
     it('selects the node named in the address', async () => {
-      await mountGraph(CLIPS, '/graph?node=tag-design')
+      await mountGraph(CLIPS, '/graph?topic=all&node=tag-design')
       expect(wrapper.find('.panel-title').text()).toBe('#design')
       expect(colorOf('clip-3')).toBe('#2b2b2b')
     })
@@ -222,7 +222,7 @@ describe('GraphView', () => {
       wrapper.unmount()
       graph.reset()
 
-      await mountGraph(CLIPS, '/graph?node=tag-design')
+      await mountGraph(CLIPS, '/graph?topic=all&node=tag-design')
 
       expect(node('tag-design').x).toBe(100)
       expect(graph.calls.cooldownTime![0]).toEqual([0])
@@ -234,14 +234,19 @@ describe('GraphView', () => {
     })
   })
 
-  describe('topic groups', () => {
+  describe('main topics', () => {
     const latest = () => graph.calls.graphData!.at(-1)![0] as { nodes: any[] }
     const ids = () => latest().nodes.map((n) => n.id).sort()
-    const legend = (name: string) => wrapper.findAll('.legend-chip').find((chip) => chip.text() === name)!
+    const main = (name: string) => wrapper.findAll('.main-chip').find((chip) => chip.text().startsWith(name))!
+    const STARTUP = [
+      clip('1', 'First clip', ['startup', 'founders'], 'Ship early.'),
+      clip('2', 'Second clip', ['business', 'founders']),
+      clip('3', 'Third clip', ['design', 'ux']),
+      clip('4', 'Fourth clip', ['invest', 'startup', 'random thing']),
+    ]
 
-    it('colours clips by related keywords, not by source', async () => {
+    it('colours clips by their main topic, not by source', async () => {
       await mountGraph()
-      expect(colorOf('clip-1')).toBe(colorOf('clip-2'))
       expect(colorOf('clip-1')).not.toBe(colorOf('clip-3'))
       expect(colorOf('clip-1')).not.toBe('#1877F2')
     })
@@ -253,42 +258,54 @@ describe('GraphView', () => {
       expect(colorOf('clip-1')).not.toBe('#eeeeee')
     })
 
-    it('lists the groups in a legend', async () => {
-      await mountGraph()
-      expect(wrapper.findAll('.legend-chip').map((chip) => chip.text())).toEqual(['design', 'money'])
+    it('opens on startup, drawing only its clips and sub-topics', async () => {
+      await mountGraph(STARTUP, '/graph')
+      expect(main('startup').attributes('aria-pressed')).toBe('true')
+      expect(ids()).toEqual(['clip-1', 'clip-2', 'clip-4', 'tag-business', 'tag-founders', 'tag-startup'])
     })
 
-    it('hides a group and brings it back where it was', async () => {
-      await mountGraph()
-      const before = latest().nodes.find((n) => n.id === 'clip-1')
-      Object.assign(before, { x: 5, y: 6, z: 7 })
+    it('lists the main topics with an All option last', async () => {
+      await mountGraph(STARTUP, '/graph')
+      const labels = wrapper.findAll('.main-chip').map((chip) => chip.text())
+      expect(labels[0]).toMatch(/^startup/)
+      expect(labels.at(-1)).toMatch(/^All 4/)
+    })
 
-      await legend('money').trigger('click')
+    it('shows the sub-topics of the chosen main topic', async () => {
+      await mountGraph(STARTUP, '/graph')
+      expect(wrapper.findAll('.sub-chip').map((chip) => chip.text())).toEqual(['#founders', '#startup', '#business'])
+    })
+
+    it('switches topic and brings the rest back with All', async () => {
+      await mountGraph(STARTUP, '/graph')
+      await main('design').trigger('click')
       await flushPromises()
+      expect(ids()).toEqual(['clip-3', 'tag-design', 'tag-ux'])
+      expect(router.currentRoute.value.query.topic).toBe('design')
+
+      await main('All').trigger('click')
+      await flushPromises()
+      expect(ids()).toEqual(['clip-1', 'clip-2', 'clip-3', 'clip-4', 'tag-business', 'tag-design', 'tag-founders', 'tag-invest', 'tag-random thing', 'tag-startup', 'tag-ux'])
+    })
+
+    it('lets a clip belong to two main topics', async () => {
+      await mountGraph(STARTUP, '/graph')
+      await main('finance').trigger('click')
+      await flushPromises()
+      expect(ids()).toContain('clip-4')
+      expect(ids()).toContain('tag-invest')
+    })
+
+    it('opens the view that holds a linked node', async () => {
+      await mountGraph(STARTUP, '/graph?node=clip-3')
+      expect(main('All').attributes('aria-pressed')).toBe('true')
+      expect(wrapper.find('.sidebar-panel').text()).toContain('Third clip')
+    })
+
+    it('falls back to the first topic when the default is missing', async () => {
+      await mountGraph(CLIPS, '/graph')
+      expect(main('design').attributes('aria-pressed')).toBe('true')
       expect(ids()).toEqual(['clip-1', 'clip-2', 'tag-design'])
-      expect(latest().nodes.find((n) => n.id === 'clip-1')).toBe(before)
-      expect(legend('money').attributes('aria-pressed')).toBe('false')
-
-      await legend('money').trigger('click')
-      await flushPromises()
-      expect(ids()).toEqual(['clip-1', 'clip-2', 'clip-3', 'tag-design', 'tag-money'])
-    })
-
-    it('drops the selection when its group is hidden', async () => {
-      await mountGraph()
-      await clickNode('clip-3')
-      await legend('money').trigger('click')
-      await flushPromises()
-      expect(wrapper.find('.sidebar-hint').exists()).toBe(true)
-    })
-
-    it('keeps the legend reachable when every group is hidden', async () => {
-      await mountGraph()
-      await legend('design').trigger('click')
-      await legend('money').trigger('click')
-      await flushPromises()
-      expect(wrapper.findAll('.legend-chip')).toHaveLength(2)
-      expect(wrapper.find('.graph-empty').exists()).toBe(false)
     })
   })
 
