@@ -7,6 +7,10 @@ gem "rails", "~> 7.1"
 # that ships with Ruby is used. rdoc itself is only pulled in by irb.
 gem "rdoc", "< 8.2", require: false
 gem "pg", "~> 1.7"
+# Shared response cache. Optional at runtime: without REDIS_URL the API uses a per-process memory cache.
+gem "redis", "~> 5.0"
+# Rails 7.2's Redis cache store cannot build its pool with connection_pool 3.
+gem "connection_pool", "~> 2.5"
 gem "puma", "~> 8.2"
 # Vercel's Ruby builder needs it and adds it if absent, which fails against a
 # frozen lockfile.

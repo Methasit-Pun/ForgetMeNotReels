@@ -9,4 +9,5 @@ Rails.application.configure do
   config.active_support.disallowed_deprecation_warnings = []
   config.active_record.migration_error = :page_load
   config.action_dispatch.show_exceptions = :rescuable
+  config.cache_store = :null_store   # specs that test caching swap in a memory store
 end
