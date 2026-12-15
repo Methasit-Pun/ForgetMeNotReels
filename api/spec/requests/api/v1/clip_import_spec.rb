@@ -29,8 +29,11 @@ RSpec.describe "POST /api/v1/clips/import", type: :request do
 
   it "returns the script when the clip is read back" do
     import([{ url: reel, transcript: "the script" }])
-    get "/api/v1/clips", headers: headers
+    get "/api/v1/clips", params: { include: "transcript" }, headers: headers
     expect(JSON.parse(response.body)["clips"][0]["transcript"]).to eq("the script")
+
+    get "/api/v1/clips", headers: headers   # the plain list carries only a flag
+    expect(JSON.parse(response.body)["clips"][0]).to include("has_transcript" => true)
   end
 
   it "saves a hosted cover URL and replaces an old metadata thumbnail" do

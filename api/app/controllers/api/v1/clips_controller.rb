@@ -1,32 +1,28 @@
 module Api
   module V1
     class ClipsController < ApplicationController
+      after_action :expire_cached_lists, unless: -> { request.get? }
+      # The list leaves out each script (up to 100 KB apiece); the page that shows a clip fetches it.
+      LIST_COLUMNS = %w[id url platform title thumbnail_url lesson next_action ai_summary category creator
+                        status queued created_at updated_at].freeze
+      HAS_TRANSCRIPT = "(transcript IS NOT NULL AND transcript <> '') AS has_transcript".freeze
+      MAX_QUERY = 100
+
       def index
-        clips = Clip.where(user_id: @current_user_id)
-        tags_filter = Array(params[:tag]).flatten.select(&:present?)
-        clips = clips.joins(:tags).where(tags: { name: tags_filter }).distinct if tags_filter.any?
-        clips = clips.where(platform: params[:platform]) if params[:platform].present?
-        clips = clips.where(status: params[:status])     if params[:status].present?
-        clips = clips.where(queued: true)                if params[:queued] == "true"
-        clips = clips.where("title ILIKE ?", "%#{params[:q]}%") if params[:q].present?
-
-        page     = [params.fetch(:page, 1).to_i, 1].max
-        per_page = [[params.fetch(:per_page, 20).to_i, 1].max, 100].min
-        total    = clips.count
-
-        clips = clips.order(created_at: :desc)
-                     .offset((page - 1) * per_page)
-                     .limit(per_page)
-
-        render json: {
-          clips: clips.includes(:tags).map { |c| clip_json(c) },
-          meta: {
-            total:    total,
-            page:     page,
-            per_page: per_page,
-            pages:    (total.to_f / per_page).ceil
-          }
+        tags_filter = Array(params[:tag]).flatten.map(&:to_s).select(&:present?).first(20).sort
+        page        = [params.fetch(:page, 1).to_i, 1].max
+        per_page    = [[params.fetch(:per_page, 20).to_i, 1].max, 100].min
+        query       = {
+          tags: tags_filter, platform: params[:platform].presence, status: params[:status].presence,
+          queued: params[:queued] == "true", q: params[:q].to_s.strip.first(MAX_QUERY).presence,
+          transcript: params[:include] == "transcript", page: page, per_page: per_page
         }
+
+        key = ClipCache.key(@current_user_id, :clips, query)
+        response.headers["Vary"] = "Authorization"
+        return unless stale?(etag: key)
+
+        render json: ClipCache.fetch(key) { index_payload(query) }
       end
 
       def show
@@ -155,7 +151,42 @@ module Api
 
       private
 
-      def clip_json(clip)
+      def expire_cached_lists
+        ClipCache.bump(@current_user_id) if @current_user_id
+      end
+
+      # The user's clips narrowed by the filters. Tags use a subquery rather than a join, so a clip
+      # with several matching tags is not repeated and the rows need no de-duplicating.
+      def filtered_clips(query)
+        clips = Clip.where(user_id: @current_user_id)
+        if query[:tags].any?
+          tag_ids = Tag.where(user_id: @current_user_id, name: query[:tags]).select(:id)
+          clips = clips.where(id: ClipTag.where(tag_id: tag_ids).select(:clip_id))
+        end
+        clips = clips.where(platform: query[:platform]) if query[:platform]
+        clips = clips.where(status: query[:status])     if query[:status]
+        clips = clips.where(queued: true)               if query[:queued]
+        clips = clips.where("title ILIKE ?", "%#{Clip.sanitize_sql_like(query[:q])}%") if query[:q]
+        clips
+      end
+
+      def index_payload(query)
+        clips = filtered_clips(query)
+        total = clips.count
+        columns = LIST_COLUMNS.map { |name| "clips.#{name}" }
+        columns += query[:transcript] ? ["clips.transcript"] : [HAS_TRANSCRIPT]
+        rows = clips.select(*columns).includes(:tags)
+                    .order(created_at: :desc, id: :desc)
+                    .offset((query[:page] - 1) * query[:per_page]).limit(query[:per_page])
+
+        pages = (total.to_f / query[:per_page]).ceil
+        {
+          clips: rows.map { |c| clip_json(c, list: !query[:transcript]) },
+          meta: { total: total, page: query[:page], per_page: query[:per_page], pages: pages, has_more: query[:page] < pages }
+        }
+      end
+
+      def clip_json(clip, list: false)
         {
           id:            clip.id,
           url:           clip.url,
@@ -165,7 +196,6 @@ module Api
           lesson:        clip.lesson,
           next_action:   clip.next_action,
           ai_summary:    clip.ai_summary,
-          transcript:    clip.transcript,
           category:      clip.category,
           creator:       clip.creator,
           status:        clip.status,
@@ -173,7 +203,13 @@ module Api
           tags:          clip.tags.map(&:name),
           created_at:    clip.created_at,
           updated_at:    clip.updated_at
-        }
+        }.tap do |json|
+          if list
+            json[:has_transcript] = clip[:has_transcript]
+          else
+            json[:transcript] = clip.transcript
+          end
+        end
       end
     end
   end

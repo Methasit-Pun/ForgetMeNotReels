@@ -1,9 +1,14 @@
 module Api
   module V1
     class TagsController < ApplicationController
+      after_action(unless: -> { request.get? }) { ClipCache.bump(@current_user_id) if @current_user_id }
+
       def index
-        tags = Tag.where(user_id: @current_user_id).order(:name)
-        render json: tags.map { |t| { id: t.id, name: t.name } }
+        key = ClipCache.key(@current_user_id, :tags, {})
+        response.headers["Vary"] = "Authorization"
+        return unless stale?(etag: key)
+
+        render json: ClipCache.fetch(key) { Tag.where(user_id: @current_user_id).order(:name).map { |t| { id: t.id, name: t.name } } }
       end
 
       def destroy
