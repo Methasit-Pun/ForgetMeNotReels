@@ -12,7 +12,8 @@ export interface Clip {
   lesson: string | null
   next_action: string | null
   ai_summary: string | null
-  transcript?: string | null
+  transcript?: string | null   // left out of lists; the clip page loads it
+  has_transcript?: boolean
   category?: string | null
   creator?: string | null
   status: 'unseen' | 'watched' | 'reviewed'
@@ -54,7 +55,7 @@ export interface ImportResult {
 
 export interface ClipsPage {
   clips: Clip[]
-  meta: { total: number; page: number; per_page: number; pages: number }
+  meta: { total: number; page: number; per_page: number; pages: number; has_more?: boolean }
 }
 
 export interface SearchResult {
@@ -63,9 +64,21 @@ export interface SearchResult {
   matchedFields: ('tags' | 'lesson' | 'next_action' | 'title' | 'transcript')[]
 }
 
+const PAGE_SIZE = 20
+type Filters = Record<string, string | string[]>
+
 export const useClipStore = defineStore('clips', () => {
   const clips = ref<Clip[]>([])
   const loading = ref(false)
+  const loadingMore = ref(false)
+  const loadError = ref(false)
+  const hasMore = ref(false)
+  const total = ref(0)
+  const page = ref(0)
+  const complete = ref(false)   // true while `clips` holds the whole library, unfiltered
+  let listToken = 0             // only the newest request may change the list
+  let controller: AbortController | null = null
+  let lastFilters: Filters = {}
   const likedIds = ref<Set<string>>(
     new Set(JSON.parse(localStorage.getItem('fmnr-liked') ?? '[]'))
   )
@@ -78,28 +91,94 @@ export const useClipStore = defineStore('clips', () => {
     localStorage.setItem('fmnr-liked', JSON.stringify([...likedIds.value]))
   }
 
-  async function fetchClips(filters: Record<string, string | string[]> = {}) {
+  // The page of clips on screen, 20 at a time.
+  async function fetchFirstPage(filters: Filters = {}) {
+    const token = ++listToken
+    controller?.abort()   // a newer search makes the older one pointless
+    controller = new AbortController()
+    lastFilters = filters
+    loading.value = true
+    loadingMore.value = false
+    loadError.value = false
+    try {
+      const { data } = await api.get<ClipsPage>('/api/v1/clips', {
+        params: { ...filters, per_page: PAGE_SIZE, page: 1 },
+        signal: controller.signal,
+      })
+      if (token !== listToken) return
+      clips.value = data.clips
+      total.value = data.meta.total
+      page.value = 1
+      hasMore.value = data.meta.has_more ?? data.meta.page < data.meta.pages
+      complete.value = false
+    } catch (error) {
+      if (token === listToken) throw error
+    } finally {
+      if (token === listToken) loading.value = false
+    }
+  }
+
+  async function loadMore() {
+    if (!hasMore.value || loading.value || loadingMore.value) return
+    const token = listToken
+    const next = page.value + 1
+    loadingMore.value = true
+    loadError.value = false
+    try {
+      const { data } = await api.get<ClipsPage>('/api/v1/clips', {
+        params: { ...lastFilters, per_page: PAGE_SIZE, page: next },
+        signal: controller?.signal,
+      })
+      if (token !== listToken) return
+      const have = new Set(clips.value.map((c) => c.id))
+      clips.value = [...clips.value, ...data.clips.filter((c) => !have.has(c.id))]
+      total.value = data.meta.total
+      page.value = next
+      hasMore.value = data.meta.has_more ?? next < data.meta.pages
+    } catch {
+      if (token === listToken) loadError.value = true
+    } finally {
+      if (token === listToken) loadingMore.value = false
+    }
+  }
+
+  // Everything that matches, for the views that need the whole library (the graph and Ask).
+  // `transcripts` adds each script, which Ask searches.
+  async function fetchClips(filters: Filters = {}, options: { transcripts?: boolean } = {}) {
+    const token = ++listToken
+    controller?.abort()
     loading.value = true
     try {
       // The API returns at most 100 per page, so walk them all.
       const all: Clip[] = []
-      let page = 1
+      let next = 1
       let pages = 1
       do {
-        const { data } = await api.get<ClipsPage>('/api/v1/clips', { params: { ...filters, per_page: 100, page } })
+        const { data } = await api.get<ClipsPage>('/api/v1/clips', {
+          params: { ...filters, ...(options.transcripts ? { include: 'transcript' } : {}), per_page: 100, page: next },
+        })
         all.push(...data.clips)
         pages = data.meta.pages
-        page += 1
-      } while (page <= pages)
+        next += 1
+      } while (next <= pages)
+      if (token !== listToken) return
       clips.value = all
+      total.value = all.length
+      hasMore.value = false
+      complete.value = Object.keys(filters).length === 0
     } finally {
-      loading.value = false
+      if (token === listToken) loading.value = false
     }
+  }
+
+  async function ensureAll() {
+    if (!complete.value) await fetchClips()
   }
 
   async function fetchClip(id: string): Promise<Clip | null> {
     const existing = clips.value.find((c) => c.id === id)
-    if (existing) return existing
+    // A list entry has no script yet, so it is not enough for the clip page.
+    if (existing && existing.transcript !== undefined) return existing
     try {
       const { data } = await api.get<Clip>(`/api/v1/clips/${id}`)
       const idx = clips.value.findIndex((c) => c.id === id)
@@ -114,19 +193,20 @@ export const useClipStore = defineStore('clips', () => {
   async function bulkSave(urls: string[]): Promise<BulkResult> {
     const { data } = await api.post<BulkResult>('/api/v1/clips/bulk', { urls })
     clips.value = [...data.saved, ...clips.value]
+    total.value += data.saved.length
     return data
   }
 
   async function importClips(items: ImportItem[]): Promise<ImportResult> {
-    const total: ImportResult = { created: 0, updated: 0, failed: [] }
+    const result: ImportResult = { created: 0, updated: 0, failed: [] }
     for (let i = 0; i < items.length; i += 50) {
       const { data } = await api.post<ImportResult>('/api/v1/clips/import', { clips: items.slice(i, i + 50) })
-      total.created += data.created
-      total.updated += data.updated
-      total.failed.push(...data.failed)
+      result.created += data.created
+      result.updated += data.updated
+      result.failed.push(...data.failed)
     }
-    await fetchClips()
-    return total
+    await fetchFirstPage(lastFilters)
+    return result
   }
 
   async function updateClip(id: string, payload: Partial<Pick<Clip, 'lesson' | 'next_action' | 'tags' | 'status' | 'queued'>>) {
@@ -155,6 +235,7 @@ export const useClipStore = defineStore('clips', () => {
   async function deleteClip(id: string) {
     await api.delete(`/api/v1/clips/${id}`)
     clips.value = clips.value.filter((c) => c.id !== id)
+    total.value = Math.max(0, total.value - 1)
   }
 
   async function draftPost(id: string): Promise<DraftPost> {
@@ -210,5 +291,5 @@ export const useClipStore = defineStore('clips', () => {
       .sort((a, b) => b.score - a.score)
   }
 
-  return { clips, loading, likedIds, isLiked, toggleLike, fetchClips, fetchClip, bulkSave, importClips, updateClip, uploadThumbnail, toggleQueued, deleteClip, searchClips, draftPost }
+  return { clips, loading, loadingMore, loadError, hasMore, total, complete, likedIds, isLiked, toggleLike, fetchFirstPage, loadMore, ensureAll, fetchClips, fetchClip, bulkSave, importClips, updateClip, uploadThumbnail, toggleQueued, deleteClip, searchClips, draftPost }
 })

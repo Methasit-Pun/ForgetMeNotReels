@@ -6,7 +6,7 @@
         v-model="q"
         placeholder="Search clips..."
         class="search-input"
-        @input="pushFilters"
+        @input="pushFiltersSoon"
       />
       <span class="select-wrap">
         <select v-model="platform" class="platform-filter" aria-label="Platform" @change="pushFilters">
@@ -67,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useFoldedList } from '@/lib/foldList'
 import type { Tag } from '@/stores/tags'
@@ -113,6 +113,7 @@ const hasFilters = computed(() =>
 )
 
 function pushFilters() {
+  clearTimeout(typing)
   const query: Record<string, string | string[]> = {}
   if (q.value)                    query.q = q.value
   if (platform.value)             query.platform = platform.value
@@ -121,6 +122,14 @@ function pushFilters() {
   if (selectedTags.value.length)  query.tag = selectedTags.value.length === 1 ? selectedTags.value[0] : selectedTags.value
   router.push({ query })
 }
+
+// Typing waits for a short pause, so each letter does not start a search of its own.
+let typing: ReturnType<typeof setTimeout> | undefined
+function pushFiltersSoon() {
+  clearTimeout(typing)
+  typing = setTimeout(pushFilters, 300)
+}
+onBeforeUnmount(() => clearTimeout(typing))
 
 function toggleTag(name: string) {
   selectedTags.value = selectedTags.value.includes(name)

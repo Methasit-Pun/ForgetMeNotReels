@@ -188,7 +188,7 @@ async function load(clipId: string) {
 }
 
 onMounted(async () => {
-  if (topic.value) await store.fetchClips()
+  if (topic.value) await store.ensureAll()
   await load(id.value)
 })
 

@@ -16,7 +16,26 @@
         <div v-if="clipStore.loading && !clipStore.clips.length" class="sk-grid">
           <SkeletonCard v-for="i in 8" :key="i" :index="i - 1" />
         </div>
-        <ClipGrid v-else :clips="clipStore.clips" />
+        <template v-else>
+          <ClipGrid :clips="clipStore.clips" />
+          <div v-if="clipStore.loadingMore" class="sk-grid" aria-hidden="true">
+            <SkeletonCard v-for="i in 4" :key="i" :index="i - 1" />
+          </div>
+          <div class="more">
+            <p v-if="clipStore.loadError" class="more-note" role="alert">Could not load more clips.</p>
+            <button
+              v-if="clipStore.hasMore && !clipStore.loadingMore"
+              type="button"
+              class="more-btn"
+              @click="clipStore.loadMore()"
+            >{{ clipStore.loadError ? 'Try again' : 'Load more' }}</button>
+            <p v-else-if="clipStore.clips.length && !clipStore.hasMore && !clipStore.loadingMore" class="more-note">
+              {{ clipStore.total }} {{ clipStore.total === 1 ? 'clip' : 'clips' }}
+            </p>
+            <!-- Scrolling near the end loads the next page before the reader gets there. -->
+            <div ref="sentinel" class="sentinel" aria-hidden="true" />
+          </div>
+        </template>
       </template>
 
       <template v-else>
@@ -28,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useClipStore } from '@/stores/clips'
 import { useTagStore } from '@/stores/tags'
@@ -50,11 +69,12 @@ const mode = ref<'browse' | 'ask'>('browse')
 const askResults = ref<SearchResult[]>([])
 const askQuery = ref('')
 
+const filters = () => route.query as Record<string, string | string[]>
+
 watch(mode, async (m) => {
-  if (m === 'ask') {
-    // Fetch all clips (no filters) so Ask searches the full library
-    await clipStore.fetchClips()
-  }
+  // Ask searches the whole library, scripts included. Browse goes back to the first page.
+  if (m === 'ask') await clipStore.fetchClips({}, { transcripts: true })
+  else await clipStore.fetchFirstPage(filters())
 })
 
 function onSearch(query: string) {
@@ -62,15 +82,37 @@ function onSearch(query: string) {
   askResults.value = clipStore.searchClips(query)
 }
 
+// Load the next page when the end of the list comes within 600px of the screen.
+const sentinel = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
+
+function watchEnd() {
+  observer?.disconnect()
+  if (sentinel.value && observer) observer.observe(sentinel.value)
+}
+
 onMounted(async () => {
+  observer = typeof IntersectionObserver === 'undefined'
+    ? null
+    : new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) clipStore.loadMore()
+      }, { rootMargin: '600px 0px' })
   await Promise.all([
-    clipStore.fetchClips(route.query as Record<string, string | string[]>),
+    clipStore.fetchFirstPage(filters()),
     tagStore.fetchTags(),
   ])
 })
 
-watch(() => route.query, (query) => {
-  clipStore.fetchClips(query as Record<string, string | string[]>)
+// An observer only reports a change, so look again after each page: a tall screen may still show the end.
+watch([sentinel, () => clipStore.clips.length, () => clipStore.hasMore], async () => {
+  await nextTick()
+  watchEnd()
+})
+
+onUnmounted(() => observer?.disconnect())
+
+watch(() => route.query, () => {
+  if (mode.value === 'browse') clipStore.fetchFirstPage(filters())
 })
 </script>
 
@@ -98,6 +140,24 @@ watch(() => route.query, (query) => {
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
+
+.more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 24px; min-height: 40px; }
+.more-note { margin: 0; font-size: 12px; color: #666; font-variant-numeric: tabular-nums; }
+.more-btn {
+  height: 38px;
+  padding: 0 22px;
+  background: #171717;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  color: #ccc;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.more-btn:hover { border-color: #ff4444; color: #fff; }
+.more-btn:focus-visible { outline: 2px solid #ff4444; outline-offset: 2px; }
+.sentinel { width: 100%; height: 1px; }
 
 .mode-toggle {
   display: flex;

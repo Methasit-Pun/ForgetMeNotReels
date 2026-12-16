@@ -514,9 +514,7 @@ onUnmounted(() => {
 
 onMounted(async () => {
   window.addEventListener('resize', resize)
-  if (clipStore.clips.length === 0) {
-    await clipStore.fetchClips()
-  }
+  await clipStore.ensureAll()
   // A link to a node outside the default topic opens the view that holds it.
   const wanted = route.query.node
   if (typeof wanted === 'string') {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import FilterBar from '@/components/FilterBar.vue'
@@ -36,9 +36,26 @@ describe('FilterBar', () => {
     const router = makeRouter()
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
     await router.isReady()
+    vi.useFakeTimers()
     await wrapper.find('input[type="search"]').setValue('hello')
+    expect(router.currentRoute.value.query.q).toBeUndefined()   // still typing
+    await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
+    vi.useRealTimers()
     expect(router.currentRoute.value.query.q).toBe('hello')
+  })
+
+  it('searches once after a burst of typing', async () => {
+    const router = makeRouter()
+    const push = vi.spyOn(router, 'push')
+    const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [router] } })
+    await router.isReady()
+    vi.useFakeTimers()
+    for (const text of ['h', 'he', 'hel']) await wrapper.find('input[type="search"]').setValue(text)
+    await vi.advanceTimersByTimeAsync(400)
+    vi.useRealTimers()
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith({ query: { q: 'hel' } })
   })
 
   it('pushes platform to route query on select change', async () => {
