@@ -1,7 +1,7 @@
 <template>
   <div class="import-file">
     <label class="import-label">
-      {{ busy ? 'Importing…' : 'Import clips with notes and scripts (.json)' }}
+      {{ busy ? 'Importing…' : 'Import clips with covers, notes and scripts (.json)' }}
       <input type="file" accept=".json,application/json" :disabled="busy" @change="onChange" />
     </label>
     <p v-if="message" class="import-message" role="status">{{ message }}</p>

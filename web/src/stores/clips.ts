@@ -38,6 +38,7 @@ export interface BulkResult {
 export interface ImportItem {
   url: string
   title?: string
+  thumbnail_url?: string
   lesson?: string
   transcript?: string
   category?: string
@@ -135,6 +136,15 @@ export const useClipStore = defineStore('clips', () => {
     return data
   }
 
+  async function uploadThumbnail(id: string, file: File) {
+    const form = new FormData()
+    form.append('thumbnail', file)
+    const { data } = await api.post<Clip>(`/api/v1/clips/${id}/thumbnail`, form)
+    const idx = clips.value.findIndex((c) => c.id === id)
+    if (idx !== -1) clips.value[idx] = data
+    return data
+  }
+
   async function toggleQueued(id: string) {
     const clip = clips.value.find((c) => c.id === id)
     if (!clip) return
@@ -200,5 +210,5 @@ export const useClipStore = defineStore('clips', () => {
       .sort((a, b) => b.score - a.score)
   }
 
-  return { clips, loading, likedIds, isLiked, toggleLike, fetchClips, fetchClip, bulkSave, importClips, updateClip, toggleQueued, deleteClip, searchClips, draftPost }
+  return { clips, loading, likedIds, isLiked, toggleLike, fetchClips, fetchClip, bulkSave, importClips, updateClip, uploadThumbnail, toggleQueued, deleteClip, searchClips, draftPost }
 })

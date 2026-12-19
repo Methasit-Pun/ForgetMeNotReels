@@ -34,6 +34,8 @@ class ClipImportService
       clip.platform = platform if created
       # A title equal to the URL is the placeholder used when none could be fetched.
       clip.title = item[:title].presence || url if clip.title.blank? || clip.title == url
+      # A supplied permanent cover intentionally replaces metadata links that may expire.
+      clip.thumbnail_url = item[:thumbnail_url].to_s.strip if item[:thumbnail_url].present?
       FILLABLE.each { |field| clip[field] = item[field].presence if clip[field].blank? }
 
       changed = clip.changed?

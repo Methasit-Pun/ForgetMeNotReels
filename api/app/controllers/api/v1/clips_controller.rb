@@ -94,7 +94,7 @@ module Api
         items = items.map do |item|
           next {} unless item.is_a?(ActionController::Parameters)
 
-          item.permit(:url, :title, :lesson, :transcript, :category, :creator, tags: []).to_h.symbolize_keys
+          item.permit(:url, :title, :thumbnail_url, :lesson, :transcript, :category, :creator, tags: []).to_h.symbolize_keys
         end
 
         render json: ClipImportService.import(@current_user_id, items)
@@ -119,6 +119,24 @@ module Api
         render json: { error: "Not found" }, status: :not_found
       rescue ActiveRecord::RecordInvalid => e
         render json: { error: e.record.errors.full_messages.join(", ") }, status: :unprocessable_entity
+      end
+
+      def upload_thumbnail
+        clip = Clip.find_by!(id: params[:id], user_id: @current_user_id)
+        thumbnail_url = SupabaseStorageService.upload_thumbnail(
+          params[:thumbnail],
+          user_id: @current_user_id,
+          clip_id: clip.id
+        )
+        clip.update!(thumbnail_url: thumbnail_url)
+        render json: clip_json(clip.reload)
+      rescue ActiveRecord::RecordNotFound
+        render json: { error: "Not found" }, status: :not_found
+      rescue SupabaseStorageService::InvalidUploadError => e
+        render json: { error: e.message }, status: :unprocessable_entity
+      rescue SupabaseStorageService::StorageError => e
+        Rails.logger.error "Thumbnail upload error: #{e.message}"
+        render json: { error: e.message }, status: :bad_gateway
       end
 
       def destroy

@@ -176,6 +176,44 @@ RSpec.describe "Api::V1::Clips", type: :request do
     end
   end
 
+  describe "POST /api/v1/clips/:id/thumbnail" do
+    let(:clip) { create(:clip, user_id: user_id) }
+
+    it "uploads a cover and saves its permanent URL on the clip" do
+      url = "https://project.supabase.co/storage/v1/object/public/clip-covers/path/cover?v=1"
+      expect(SupabaseStorageService).to receive(:upload_thumbnail)
+        .with("uploaded-image", user_id: user_id, clip_id: clip.id)
+        .and_return(url)
+
+      post "/api/v1/clips/#{clip.id}/thumbnail",
+           params: { thumbnail: "uploaded-image" }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["thumbnail_url"]).to eq(url)
+      expect(clip.reload.thumbnail_url).to eq(url)
+    end
+
+    it "returns a validation error for an invalid image" do
+      allow(SupabaseStorageService).to receive(:upload_thumbnail)
+        .and_raise(SupabaseStorageService::InvalidUploadError, "Choose an image to upload")
+
+      post "/api/v1/clips/#{clip.id}/thumbnail", params: {}, headers: headers
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to eq("Choose an image to upload")
+    end
+
+    it "cannot upload a cover to another user's clip" do
+      other_clip = create(:clip, user_id: other_user_id, url: "https://youtu.be/thumbnail-other")
+      expect(SupabaseStorageService).not_to receive(:upload_thumbnail)
+
+      post "/api/v1/clips/#{other_clip.id}/thumbnail",
+           params: { thumbnail: "uploaded-image" }, headers: headers
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "DELETE /api/v1/clips/:id" do
     it "deletes the clip" do
       clip = create(:clip, user_id: user_id)

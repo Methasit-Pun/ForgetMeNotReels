@@ -6,7 +6,10 @@ Rails.application.routes.draw do
           post :bulk
           post :import
         end
-        member     { post :draft_post }
+        member do
+          post :draft_post
+          post :thumbnail, action: :upload_thumbnail
+        end
       end
       resources :tags, only: %i[index destroy]
       

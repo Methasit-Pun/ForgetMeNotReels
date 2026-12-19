@@ -79,4 +79,8 @@ npm run dev
 Both `/api` and `/web` deploy as separate Vercel projects pointing at this repo.
 Set **Root Directory** to `api` or `web` in the Vercel project settings.
 
+Cover uploads use a public Supabase Storage bucket. Set `SUPABASE_SERVICE_ROLE_KEY`
+on the API project (never on the web project). The API creates the `clip-covers`
+bucket on the first upload; override its name with `SUPABASE_STORAGE_BUCKET` if needed.
+
 See [design/README.md](design/README.md) for the full design system and component docs.

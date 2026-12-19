@@ -77,6 +77,17 @@ describe('ClipCard', () => {
     expect(img.attributes('src')).toBe('/blank_video.jpeg')
   })
 
+  it('refreshes the displayed image when a cover is uploaded', async () => {
+    const wrapper = mount(ClipCard, {
+      props: { clip: baseClip },
+      global: { plugins: [router] }
+    })
+
+    await wrapper.setProps({ clip: { ...baseClip, thumbnail_url: 'https://img.example.com/new-cover.jpg' } })
+
+    expect(wrapper.find('img').attributes('src')).toBe('https://img.example.com/new-cover.jpg')
+  })
+
   it('renders all tags', () => {
     const wrapper = mount(ClipCard, {
       props: { clip: baseClip },

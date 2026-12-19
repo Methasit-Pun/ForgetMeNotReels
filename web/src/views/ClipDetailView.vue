@@ -15,6 +15,17 @@
     <div v-else class="detail-layout">
       <div class="media-side">
         <img :src="clip.thumbnail_url || '/blank_video.jpeg'" :alt="clip.title ?? ''" class="thumbnail" @error="(e) => ((e.target as HTMLImageElement).src = '/blank_video.jpeg')" />
+        <input
+          ref="thumbnailInput"
+          class="file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          @change="uploadCover"
+        />
+        <button class="cover-btn" :disabled="uploadingCover" @click="thumbnailInput?.click()">
+          {{ uploadingCover ? 'Uploading…' : (clip.thumbnail_url ? 'Replace cover' : 'Upload cover') }}
+        </button>
+        <p v-if="coverError" class="cover-error" role="alert">{{ coverError }}</p>
         <PlatformBadge :platform="clip.platform" class="platform-badge-row" />
         <a v-if="webUrl(clip.url)" :href="webUrl(clip.url)!" target="_blank" rel="noopener noreferrer" class="watch-link">Watch original ↗</a>
       </div>
@@ -120,6 +131,9 @@ const currentStatus = ref<'unseen' | 'watched' | 'reviewed'>('unseen')
 const draft         = ref<DraftPost | null>(null)
 const drafting      = ref(false)
 const copied        = ref(false)
+const thumbnailInput = ref<HTMLInputElement | null>(null)
+const uploadingCover = ref(false)
+const coverError     = ref('')
 
 // Tracks which tags were auto-generated vs manually added
 const autoTagSet       = ref<Set<string>>(new Set())
@@ -185,6 +199,34 @@ watch(id, (next) => {
 async function setStatus(s: 'unseen' | 'watched' | 'reviewed') {
   currentStatus.value = s
   await store.updateClip(id.value, { status: s })
+}
+
+async function uploadCover(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  coverError.value = ''
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    coverError.value = 'Choose a JPEG, PNG, or WebP image.'
+    input.value = ''
+    return
+  }
+  if (file.size > 4 * 1024 * 1024) {
+    coverError.value = 'Image must be 4 MB or smaller.'
+    input.value = ''
+    return
+  }
+
+  uploadingCover.value = true
+  try {
+    await store.uploadThumbnail(id.value, file)
+  } catch (error: any) {
+    coverError.value = error?.response?.data?.error || 'Cover upload failed. Please try again.'
+  } finally {
+    uploadingCover.value = false
+    input.value = ''
+  }
 }
 
 function addTag() {
@@ -266,6 +308,11 @@ async function copyCaption() {
 .state-msg { color: #555; margin-top: 48px; text-align: center; }
 .detail-layout { display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; margin-top: 24px; }
 .thumbnail { width: 100%; border-radius: 8px; aspect-ratio: 16/9; object-fit: cover; }
+.file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.cover-btn { margin-top: 10px; border: 1px solid #444; border-radius: 6px; background: #1a1a1a; color: #ccc; padding: 7px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.cover-btn:hover:not(:disabled) { border-color: #777; color: #fff; }
+.cover-btn:disabled { opacity: 0.55; cursor: wait; }
+.cover-error { margin: 7px 0 0; color: #ff7777; font-size: 12px; line-height: 1.4; }
 .platform-badge-row { margin-top: 8px; display: block; }
 .watch-link { display: inline-block; margin-top: 10px; color: #ff4444; font-size: 13px; text-decoration: none; }
 .watch-link:hover { text-decoration: underline; }

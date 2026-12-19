@@ -33,6 +33,16 @@ RSpec.describe "POST /api/v1/clips/import", type: :request do
     expect(JSON.parse(response.body)["clips"][0]["transcript"]).to eq("the script")
   end
 
+  it "saves a hosted cover URL and replaces an old metadata thumbnail" do
+    clip = create(:clip, user_id: user_id, url: reel, platform: "facebook",
+                         thumbnail_url: "https://instagram.example.com/expiring.jpg")
+    permanent_url = "https://project.supabase.co/storage/v1/object/public/clip-covers/cover"
+
+    expect(import([{ url: reel, thumbnail_url: permanent_url }])["updated"]).to eq(1)
+
+    expect(clip.reload.thumbnail_url).to eq(permanent_url)
+  end
+
   it "saves the category and returns it with the clip" do
     import([{ url: reel, category: "  Career " }])
 

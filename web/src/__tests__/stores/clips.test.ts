@@ -48,6 +48,20 @@ describe('clipStore', () => {
     await store.deleteClip('1')
     expect(store.clips).toHaveLength(0)
   })
+
+  it('uploadThumbnail sends multipart data and refreshes the clip in state', async () => {
+    const store = useClipStore()
+    const original = { id: '1', url: 'u', platform: 'youtube' as const, title: 't', tags: [], lesson: null, next_action: null, ai_summary: null, thumbnail_url: null, status: 'unseen' as const, queued: false, created_at: '', updated_at: '' }
+    const updated = { ...original, thumbnail_url: 'https://images.example.com/cover' }
+    store.clips = [original]
+    mockApi.post.mockResolvedValue({ data: updated })
+    const file = new File(['image'], 'cover.jpg', { type: 'image/jpeg' })
+
+    await store.uploadThumbnail('1', file)
+
+    expect(mockApi.post).toHaveBeenCalledWith('/api/v1/clips/1/thumbnail', expect.any(FormData))
+    expect(store.clips[0]!.thumbnail_url).toBe(updated.thumbnail_url)
+  })
 })
 
 describe('clipStore.searchClips', () => {

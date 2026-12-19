@@ -54,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import PlatformBadge from './PlatformBadge.vue'
 import { useClipStore } from '@/stores/clips'
@@ -73,6 +73,10 @@ const statusLabel: Record<string, string> = {
 }
 
 const thumbnailSrc = ref(props.clip.thumbnail_url || '/blank_video.jpeg')
+
+watch(() => props.clip.thumbnail_url, (url) => {
+  thumbnailSrc.value = url || '/blank_video.jpeg'
+})
 
 function onThumbnailError() {
   thumbnailSrc.value = '/blank_video.jpeg'
