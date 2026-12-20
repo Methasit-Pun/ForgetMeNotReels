@@ -88,4 +88,10 @@ function signOut() {
   transition: border-color 0.15s, color 0.15s;
 }
 .logout-btn:hover { border-color: #555; color: #bbb; }
+
+@media (max-width: 600px) {
+  .app-header { padding: 10px 14px; gap: 10px; }
+  .header-left { gap: 16px; }
+  .brand-name { display: none; }   /* the logo stands for the name on phones */
+}
 </style>

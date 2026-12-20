@@ -89,3 +89,27 @@ export function relatedClips(clip: Clip, clips: Clip[]): Clip[] {
     .slice(0, 8)
     .map((entry) => entry.other)
 }
+
+type Point = { x: number; y: number; z: number }
+
+// Frames a group of nodes: look at its middle, from far enough out to see all of it.
+export function frameFor(points: Point[], aspect: number) {
+  const axis = (key: keyof Point) => {
+    const values = points.map((p) => p[key])
+    return (Math.min(...values) + Math.max(...values)) / 2
+  }
+  const center = { x: axis('x'), y: axis('y'), z: axis('z') }
+  const radius = Math.max(...points.map((p) => Math.hypot(p.x - center.x, p.y - center.y, p.z - center.z)))
+  // The camera sees 25 degrees either side of centre, and less on a tall, narrow canvas.
+  const distance = Math.max(120, (radius * 1.2) / Math.tan((25 * Math.PI) / 180) / Math.min(1, aspect))
+  const length = Math.hypot(center.x, center.y, center.z)
+  const direction = length ? { x: center.x / length, y: center.y / length, z: center.z / length } : { x: 0, y: 0, z: 1 }
+  return {
+    center,
+    position: {
+      x: center.x + direction.x * distance,
+      y: center.y + direction.y * distance,
+      z: center.z + direction.z * distance,
+    },
+  }
+}

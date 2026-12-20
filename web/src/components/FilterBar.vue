@@ -8,14 +8,16 @@
         class="search-input"
         @input="pushFilters"
       />
-      <select v-model="platform" class="platform-filter" @change="pushFilters">
-        <option value="">All platforms</option>
-        <option value="youtube">YouTube</option>
-        <option value="tiktok">TikTok</option>
-        <option value="instagram">Instagram</option>
-        <option value="facebook">Facebook</option>
-        <option value="other">Other</option>
-      </select>
+      <span class="select-wrap">
+        <select v-model="platform" class="platform-filter" aria-label="Platform" @change="pushFilters">
+          <option value="">All platforms</option>
+          <option value="youtube">YouTube</option>
+          <option value="tiktok">TikTok</option>
+          <option value="instagram">Instagram</option>
+          <option value="facebook">Facebook</option>
+          <option value="other">Other</option>
+        </select>
+      </span>
       <button
         @click="toggleQueued"
         :class="['queue-filter-btn', { active: queuedOnly }]"
@@ -45,7 +47,7 @@
     <div v-if="tags.length" class="tag-filters">
       <span class="tag-label">Tags:</span>
       <button
-        v-for="tag in tags"
+        v-for="tag in shownTags"
         :key="tag.id"
         @click="toggleTag(tag.name)"
         :class="['tag-btn', { active: selectedTags.includes(tag.name) }]"
@@ -53,6 +55,13 @@
         {{ tag.name }}
         <span v-if="selectedTags.includes(tag.name)" class="tag-x">×</span>
       </button>
+      <button
+        v-if="toggleLabel"
+        type="button"
+        class="tag-more"
+        :aria-expanded="expanded"
+        @click="toggleTagList"
+      >{{ toggleLabel }}</button>
     </div>
   </div>
 </template>
@@ -60,9 +69,10 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useFoldedList } from '@/lib/foldList'
 import type { Tag } from '@/stores/tags'
 
-defineProps<{ tags: Tag[] }>()
+const props = defineProps<{ tags: Tag[] }>()
 
 const router = useRouter()
 const route = useRoute()
@@ -92,6 +102,11 @@ watch(() => route.query, (query) => {
   selectedStatus.value = (query.status as string) || ''
   queuedOnly.value     = query.queued === 'true'
 })
+
+const { shown: shownTags, expanded, toggle: toggleTagList, toggleLabel } = useFoldedList(
+  () => props.tags,
+  (tag) => selectedTags.value.includes(tag.name),
+)
 
 const hasFilters = computed(() =>
   !!q.value || !!platform.value || selectedTags.value.length > 0 || !!selectedStatus.value || queuedOnly.value
@@ -139,54 +154,60 @@ function clearAll() {
 
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-.search-input, .platform-filter {
-  background: #1a1a1a;
-  border: 1px solid #333;
-  color: #eee;
-  border-radius: 6px;
-  padding: 8px 12px;
+/* Every control in the top row shares one size and surface. */
+.search-input, .platform-filter, .queue-filter-btn, .clear-btn {
+  height: 38px;
+  background: #171717;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
   font-size: 13px;
   font-family: inherit;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
-.search-input:focus, .platform-filter:focus { outline: none; border-color: #555; }
-.search-input::placeholder { color: #555; }
+.search-input, .platform-filter { color: #eee; padding: 0 12px; }
+.search-input:hover, .platform-filter:hover { border-color: #444; }
+.search-input:focus-visible, .platform-filter:focus-visible,
+.queue-filter-btn:focus-visible, .clear-btn:focus-visible,
+.status-filter-btn:focus-visible, .tag-btn:focus-visible, .tag-more:focus-visible {
+  outline: 2px solid #ff4444;
+  outline-offset: 2px;
+}
+.search-input::placeholder { color: #666; }
 .search-input { flex: 1; min-width: 200px; }
-.platform-filter option { background: #1a1a1a; }
 
-.queue-filter-btn {
+.select-wrap { position: relative; display: inline-flex; }
+/* Our own arrow, so the control looks the same in every browser. */
+.select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid #888;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.platform-filter { appearance: none; -webkit-appearance: none; width: 100%; padding-right: 36px; cursor: pointer; }
+.platform-filter option { background: #171717; }
+
+.queue-filter-btn, .clear-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: #1a1a1a;
-  border: 1px solid #333;
-  color: #888;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 12px;
-  font-family: inherit;
+  justify-content: center;
+  gap: 6px;
+  color: #999;
+  padding: 0 14px;
   cursor: pointer;
-  transition: all 0.15s;
   white-space: nowrap;
 }
-.queue-filter-btn:hover { border-color: #f5a623; color: #f5a623; }
+.queue-filter-btn:hover { border-color: rgba(245,166,35,0.6); color: #f5a623; }
 .queue-filter-btn.active { background: rgba(245,166,35,0.1); border-color: rgba(245,166,35,0.5); color: #f5a623; }
-
-.clear-btn {
-  background: none;
-  border: 1px solid #444;
-  color: #888;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: 12px;
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
-  white-space: nowrap;
-}
+.clear-btn { background: none; }
 .clear-btn:hover { border-color: #ff4444; color: #ff4444; }
 
-.status-filters { display: flex; gap: 6px; align-items: center; }
+.status-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .status-filter-btn {
   font-size: 12px;
   font-family: inherit;
@@ -226,4 +247,24 @@ function clearAll() {
 .tag-btn.active { background: rgba(255,68,68,0.15); border-color: #ff4444; color: #ff6666; }
 
 .tag-x { font-size: 14px; line-height: 1; color: #ff4444; }
+
+.tag-more {
+  background: none;
+  border: none;
+  color: #999;
+  padding: 5px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tag-more:hover { color: #eee; }
+
+@media (max-width: 600px) {
+  .search-input { flex-basis: 100%; min-width: 0; font-size: 16px; } /* 16px stops iOS zooming in */
+  .select-wrap, .queue-filter-btn { flex: 1; }
+  .clear-btn { flex-basis: 100%; }
+  .status-filter-btn, .tag-btn, .tag-more { min-height: 34px; }
+}
 </style>

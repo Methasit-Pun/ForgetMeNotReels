@@ -75,6 +75,37 @@ describe('FilterBar', () => {
     expect(router.currentRoute.value.query.tag).toBeUndefined()
   })
 
+  const many: Tag[] = Array.from({ length: 13 }, (_, i) => ({ id: String(i), name: `tag${i}` }))
+
+  it('shows ten tags until asked for more, and can fold them again', async () => {
+    const wrapper = mount(FilterBar, { props: { tags: many }, global: { plugins: [makeRouter()] } })
+    const more = wrapper.find('.tag-more')
+    expect(wrapper.findAll('.tag-btn')).toHaveLength(10)
+    expect(more.text()).toBe('Show 3 more')
+
+    await more.trigger('click')
+    expect(wrapper.findAll('.tag-btn')).toHaveLength(13)
+    expect(more.text()).toBe('Show less')
+
+    await more.trigger('click')
+    expect(wrapper.findAll('.tag-btn')).toHaveLength(10)
+  })
+
+  it('keeps a selected tag on screen while the list is folded', async () => {
+    const router = makeRouter()
+    router.push('/?tag=tag12')
+    await router.isReady()
+    const wrapper = mount(FilterBar, { props: { tags: many }, global: { plugins: [router] } })
+    expect(wrapper.findAll('.tag-btn')).toHaveLength(11)
+    expect(wrapper.find('.tag-btn.active').text()).toContain('tag12')
+    expect(wrapper.find('.tag-more').text()).toBe('Show 2 more')
+  })
+
+  it('offers no toggle for ten tags or fewer', () => {
+    const wrapper = mount(FilterBar, { props: { tags: many.slice(0, 10) }, global: { plugins: [makeRouter()] } })
+    expect(wrapper.find('.tag-more').exists()).toBe(false)
+  })
+
   it('shows no clear button when no filters are active', () => {
     const wrapper = mount(FilterBar, { props: { tags: [] }, global: { plugins: [makeRouter()] } })
     expect(wrapper.find('.clear-btn').exists()).toBe(false)
