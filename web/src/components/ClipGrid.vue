@@ -15,7 +15,7 @@ defineProps<{ clips: Clip[] }>()
 </script>
 
 <style scoped>
-.clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.clip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .empty { color: #555; text-align: center; grid-column: 1/-1; padding: 60px 24px; font-size: 14px; line-height: 180%; }
 .empty-hint { color: #444; font-size: 13px; }
 </style>

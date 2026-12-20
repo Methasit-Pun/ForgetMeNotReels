@@ -57,6 +57,6 @@ async function onChange(event: Event) {
 <style scoped>
 .import-file { margin: 0 0 16px; }
 .import-label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: #999; }
-.import-label input { font: inherit; color: #888; }
+.import-label input { font: inherit; color: #888; max-width: 100%; }
 .import-message { font-size: 13px; color: #bbb; margin: 8px 0 0; }
 </style>

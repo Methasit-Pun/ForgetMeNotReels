@@ -15,6 +15,11 @@
         <div v-else ref="canvasRef" class="graph-3d" />
       </div>
 
+      <!-- Stats counter -->
+      <div v-if="!loading && !empty" class="graph-overlay">
+        {{ visibleClips.length }} clips &middot; {{ tagCount }} tags
+      </div>
+
       <div v-if="!loading && legend.length" class="legend" aria-label="Show or hide topic groups">
         <button
           v-for="group in legend"
@@ -38,7 +43,8 @@
           @click="toggleSidebar"
           :title="sidebarOpen ? 'Hide panel' : 'Show details panel'"
         >
-          <span class="toggle-label">{{ sidebarOpen ? '›› ' : '‹‹' }}</span>
+          <span class="toggle-label" aria-hidden="true">{{ sidebarOpen ? '›› ' : '‹‹' }}</span>
+          <span class="sheet-label">{{ sidebarOpen ? 'Hide details' : 'Show details' }}</span>
         </button>
 
         <div class="sidebar-panel">
@@ -52,13 +58,20 @@
             <div class="label">Topics</div>
             <div class="chips">
               <button
-                v-for="tag in topicList"
+                v-for="tag in shownTopics"
                 :key="tag.id"
                 type="button"
                 class="chip topic-chip"
                 @click="openTag(tag.label)"
               >#{{ tag.label }}</button>
             </div>
+            <button
+              v-if="topicsToggle"
+              type="button"
+              class="tag-more"
+              :aria-expanded="topicsExpanded"
+              @click="toggleTopics"
+            >{{ topicsToggle }}</button>
           </div>
 
           <!-- Clip -->
@@ -140,11 +153,6 @@
       </aside>
     </div>
 
-    <!-- Stats counter -->
-    <div v-if="!loading && !empty" class="graph-overlay">
-      {{ visibleClips.length }} clips &middot; {{ tagCount }} tags
-    </div>
-
     <!-- Hover tooltip -->
     <div
       v-if="hovered"
@@ -174,14 +182,16 @@ import { useClipStore } from '@/stores/clips'
 import { buildGraphData } from '@/lib/buildGraphData'
 import type { GraphLink, GraphNode } from '@/lib/buildGraphData'
 import { groupTopics } from '@/lib/topicGroups'
+import { useFoldedList } from '@/lib/foldList'
 import { webUrl } from '@/lib/webUrl'
 import {
-  cameraFor, labelSpec, linkColor, linkWidth, neighbours, nodeColor, nodeVal, relatedClips,
+  cameraFor, endId, frameFor, labelSpec, linkColor, linkWidth, neighbours, nodeColor, nodeVal, relatedClips,
   type Selection,
 } from '@/lib/graphStyle'
 
 const PANEL_OPEN = 354   // 320px panel + 34px toggle
 const PANEL_CLOSED = 34
+const SHEET_SHARE = 0.5   // on phones the panel slides up over this much of the graph
 const HASHTAG_COLOR = '#eeeeee'
 
 const clipStore = useClipStore()
@@ -200,6 +210,8 @@ const sidebarOpen  = ref(false)
 
 let graphInstance: InstanceType<typeof ForceGraph3D> | null = null
 let near = new Set<string>()
+let focusedTag: string | null = null   // while set, only this tag and its clips are shown
+let aspect = 1
 let fitted = false
 
 const hidden = ref(new Set<string>())   // categories switched off in the legend
@@ -267,6 +279,9 @@ const topicList = computed(() =>
     .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label))
 )
 
+const { shown: shownTopics, expanded: topicsExpanded, toggle: toggleTopics, toggleLabel: topicsToggle } =
+  useFoldedList(() => topicList.value)
+
 function openTag(tag: string) {
   const node = graphData.value.nodes.find(n => n.id === `tag-${tag}`)
   if (node) select(node)
@@ -298,15 +313,23 @@ function makeObject(node: object) {
   return sprite as unknown as object
 }
 
+function focusIds(): Set<string> | null {
+  return focusedTag ? neighbours(`tag-${focusedTag}`, graphData.value.links) : null
+}
+
 // Setting the accessors again is what makes the graph library redraw.
 function paint() {
   const selected = selectedNode.value?.id ?? null
+  const shown = focusIds()
   graphInstance
     ?.nodeColor((node: object) => {
       const n = node as GraphNode
       return nodeColor(n, currentSelection(), colorOfNode(n))
     })
     .nodeThreeObject(makeObject)
+    // Hidden nodes keep their place in the layout, so nothing jumps when they come back.
+    .nodeVisibility((node: object) => !shown || shown.has((node as GraphNode).id))
+    .linkVisibility((link: object) => !shown || endId((link as GraphLink).target) === `tag-${focusedTag}`)
     .linkColor((link: object) => linkColor(link as GraphLink, selected))
     .linkWidth((link: object) => linkWidth(link as GraphLink, selected))
 }
@@ -316,25 +339,43 @@ function resize() {
   const box = wrapperRef.value
   if (!graphInstance || !box) return
   const narrow = window.matchMedia?.('(max-width: 760px)').matches
-  const panel = narrow ? 0 : sidebarOpen.value ? PANEL_OPEN : PANEL_CLOSED
-  graphInstance
-    .width((box.clientWidth || window.innerWidth) - panel)
-    .height(box.clientHeight || window.innerHeight - 53)
+  const full = { width: box.clientWidth || window.innerWidth, height: box.clientHeight || window.innerHeight - 53 }
+  const side = narrow ? 0 : sidebarOpen.value ? PANEL_OPEN : PANEL_CLOSED
+  const bottom = !narrow ? 0 : sidebarOpen.value ? Math.round(full.height * SHEET_SHARE) : PANEL_CLOSED
+  const width = full.width - side
+  const height = full.height - bottom
+  aspect = width / height
+  graphInstance.width(width).height(height)
 }
 
 function fit() {
   graphInstance?.zoomToFit(duration(700), 60)
 }
 
+type Placed = GraphNode & { x: number; y: number; z: number }
+
+// Nodes have no position until the layout has run.
+const isPlaced = (node: GraphNode): node is Placed => 'x' in node && 'y' in node && 'z' in node
+
 function focus(node: GraphNode, ms = 900) {
-  const { x, y, z } = node as GraphNode & { x?: number; y?: number; z?: number }
-  if (x === undefined || y === undefined || z === undefined) return
-  graphInstance?.cameraPosition(cameraFor({ x, y, z }, node.type), node as GraphNode & { x: number; y: number; z: number }, duration(ms))
+  if (!isPlaced(node)) return
+  // A tag frames everything on screen with it, not just itself.
+  const ids = node.type === 'tag' ? focusIds() : null
+  if (ids) {
+    const frame = frameFor(graphData.value.nodes.filter(n => ids.has(n.id)).filter(isPlaced), aspect)
+    graphInstance?.cameraPosition(frame.position, frame.center, duration(ms))
+    return
+  }
+  const { x, y, z } = node
+  graphInstance?.cameraPosition(cameraFor({ x, y, z }, node.type), node, duration(ms))
 }
 
 function select(node: GraphNode | null, move = true) {
   selectedNode.value = node
   near = node ? neighbours(node.id, graphData.value.links) : new Set()
+  // A tag takes over the view; anything outside it brings the whole graph back.
+  if (node?.type === 'tag') focusedTag = node.label
+  else if (!node || !focusIds()?.has(node.id)) focusedTag = null
   if (node) sidebarOpen.value = true
   resize()
   paint()
@@ -438,7 +479,8 @@ onMounted(async () => {
 
 <style scoped>
 .graph-page {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;   /* follows the phone's address bar */
   background: #0d0d0d;
   color: #eee;
   font: 14px/1.5 system-ui, 'Segoe UI', Roboto, 'Leelawadee UI', 'Noto Sans Thai', sans-serif;
@@ -447,7 +489,7 @@ onMounted(async () => {
   flex-direction: column;
 }
 
-.graph-body { flex: 1; position: relative; overflow: hidden; height: calc(100vh - 53px); }
+.graph-body { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .graph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .graph-3d { width: 100%; height: 100%; }
 
@@ -475,8 +517,8 @@ onMounted(async () => {
 .empty-link:hover { text-decoration: underline; }
 
 .graph-overlay {
-  position: fixed;
-  top: 68px;
+  position: absolute;
+  top: 14px;
   left: 24px;
   font-size: 11px;
   color: #808080;
@@ -541,6 +583,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ff4444; outline-offs
 }
 .sidebar-toggle:hover { color: #eee; background: #1d1d1d; }
 .toggle-label { font-size: 13px; letter-spacing: -2px; font-weight: 700; user-select: none; }
+.sheet-label { display: none; font-size: 12px; }
+.tag-more {
+  background: none;
+  border: none;
+  color: #999;
+  padding: 8px 0 0;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tag-more:hover { color: #eee; }
 
 .sidebar-panel {
   flex-shrink: 0;
@@ -635,6 +688,35 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ff4444; outline-offs
 .tooltip-lesson, .tooltip-count { color: #a0a0a0; }
 
 @media (max-width: 760px) {
-  .legend { top: 40px; bottom: auto; max-width: calc(100% - 60px); }
+  .graph-overlay { left: 14px; top: 10px; }
+  /* One swipeable row, so the legend never covers the graph. */
+  .legend {
+    top: 34px;
+    bottom: auto;
+    right: 14px;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .legend-chip { flex-shrink: 0; min-height: 32px; }
+
+  /* The side panel becomes a bottom sheet. Its height matches SHEET_SHARE. */
+  .graph-sidebar, .graph-sidebar.open {
+    flex-direction: column;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    transition: height 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .graph-sidebar { height: 34px; }
+  .graph-sidebar.open { height: 50%; }
+  .sidebar-toggle { width: 100%; height: 34px; border-left: none; border-top: 1px solid #262626; }
+  .toggle-label { display: none; }
+  .sheet-label { display: inline; }
+  .sidebar-panel { flex: 1; min-height: 0; width: 100%; height: auto; border-left: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-sidebar { transition: none; }
 }
 </style>

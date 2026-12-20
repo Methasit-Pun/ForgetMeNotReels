@@ -13,7 +13,7 @@ const graph = vi.hoisted(() => {
     'graphData', 'backgroundColor', 'showNavInfo', 'nodeId', 'nodeLabel', 'nodeColor', 'nodeVal',
     'nodeThreeObject', 'nodeThreeObjectExtend', 'linkColor', 'linkWidth', 'linkOpacity', 'cooldownTime',
     'onNodeClick', 'onNodeHover', 'onBackgroundClick', 'onEngineStop', 'width', 'height',
-    'cameraPosition', 'zoomToFit', 'pauseAnimation', '_destructor',
+    'cameraPosition', 'zoomToFit', 'pauseAnimation', '_destructor', 'nodeVisibility', 'linkVisibility',
   ]
   for (const name of methods) {
     instance[name] = (...args: unknown[]) => {
@@ -133,7 +133,8 @@ describe('GraphView', () => {
 
     expect(colorOf('clip-3')).toBe('#2b2b2b')
     expect(colorOf('clip-1')).not.toBe('#2b2b2b')
-    expect(graph.calls.cameraPosition!.at(-1)).toEqual([{ x: 270, y: 0, z: 0 }, target, 900])
+    expect(graph.calls.cameraPosition!.at(-1)![1]).toEqual({ x: target.x, y: 0, z: 0 })
+    expect(graph.calls.cameraPosition!.at(-1)![2]).toBe(900)
   })
 
   it('does not animate the camera when the user prefers reduced motion', async () => {
@@ -225,7 +226,8 @@ describe('GraphView', () => {
 
       expect(node('tag-design').x).toBe(100)
       expect(graph.calls.cooldownTime![0]).toEqual([0])
-      expect(graph.calls.cameraPosition!.at(-1)).toEqual([{ x: 270, y: 0, z: 0 }, node('tag-design'), 0])
+      expect(graph.calls.cameraPosition!.at(-1)![1]).toMatchObject({ y: 0, z: 0 })
+      expect(graph.calls.cameraPosition!.at(-1)![2]).toBe(0)
 
       graph.last('onEngineStop')()
       expect(graph.calls.cooldownTime!.at(-1)).toEqual([6000])
@@ -287,6 +289,79 @@ describe('GraphView', () => {
       await flushPromises()
       expect(wrapper.findAll('.legend-chip')).toHaveLength(2)
       expect(wrapper.find('.graph-empty').exists()).toBe(false)
+    })
+  })
+
+  describe('focusing on a tag', () => {
+    const visible = () => ['clip-1', 'clip-2', 'clip-3', 'tag-design', 'tag-money']
+      .filter((id) => graph.last('nodeVisibility')(node(id)))
+    const linkShown = (source: string, target: string) => graph.last('linkVisibility')({ source, target })
+
+    it('shows only the tag and its clips', async () => {
+      await mountGraph()
+      await clickNode('tag-design')
+
+      expect(visible()).toEqual(['clip-1', 'clip-2', 'tag-design'])
+      expect(linkShown('clip-1', 'tag-design')).toBe(true)
+      expect(linkShown('clip-3', 'tag-money')).toBe(false)
+    })
+
+    it('hides the other tags of those clips', async () => {
+      await mountGraph([clip('1', 'First clip', ['design', 'money'])])
+      await clickNode('tag-design')
+      expect(graph.last('nodeVisibility')(node('tag-money'))).toBe(false)
+      expect(linkShown('clip-1', 'tag-money')).toBe(false)
+    })
+
+    it('zooms on the middle of the subgraph', async () => {
+      await mountGraph()
+      Object.assign(node('clip-1'), { x: 200, y: 0, z: 0 })
+      Object.assign(node('clip-2'), { x: 300, y: 0, z: 0 })
+      Object.assign(node('clip-3'), { x: -900, y: 0, z: 0 })
+      await clickNode('tag-design') // the tag sits at x = 100
+
+      const [position, lookAt] = graph.calls.cameraPosition!.at(-1) as { x: number }[]
+      expect(lookAt!.x).toBe(200)
+      expect(position!.x).toBeGreaterThan(200)
+    })
+
+    it('stays focused while reading one of its clips', async () => {
+      await mountGraph()
+      await clickNode('tag-design')
+      await clickNode('clip-1')
+      expect(visible()).toEqual(['clip-1', 'clip-2', 'tag-design'])
+    })
+
+    it('moves the focus to another tag', async () => {
+      await mountGraph()
+      await clickNode('tag-design')
+      await clickNode('tag-money')
+      expect(visible()).toEqual(['clip-3', 'tag-money'])
+    })
+
+    it.each([
+      ['"All topics"', () => wrapper.find('.all-topics').trigger('click')],
+      ['a background click', () => graph.last('onBackgroundClick')()],
+    ])('shows everything again after %s', async (_name, leave) => {
+      await mountGraph()
+      await clickNode('tag-design')
+      await leave()
+      await flushPromises()
+      expect(visible()).toHaveLength(5)
+      expect(linkShown('clip-3', 'tag-money')).toBe(true)
+    })
+
+    it('starts focused when the address names a tag', async () => {
+      await mountGraph(CLIPS, '/graph?node=tag-money')
+      expect(visible()).toEqual(['clip-3', 'tag-money'])
+    })
+
+    it('folds a long topic list', async () => {
+      await mountGraph([clip('1', 'Many', Array.from({ length: 12 }, (_, i) => `t${i}`))])
+      expect(wrapper.findAll('.topic-chip')).toHaveLength(10)
+
+      await wrapper.find('.tag-more').trigger('click')
+      expect(wrapper.findAll('.topic-chip')).toHaveLength(12)
     })
   })
 

@@ -95,7 +95,7 @@ watch(() => route.query, (query) => {
 
 .sk-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -126,5 +126,9 @@ watch(() => route.query, (query) => {
   background: rgba(255, 68, 68, 0.15);
   border-color: #ff4444;
   color: #ff6666;
+}
+
+@media (max-width: 600px) {
+  .page-content { padding: 16px 14px; gap: 16px; }
 }
 </style>
