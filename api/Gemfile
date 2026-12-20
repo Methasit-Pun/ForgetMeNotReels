@@ -7,7 +7,7 @@ gem "rails", "~> 7.1"
 # that ships with Ruby is used. rdoc itself is only pulled in by irb.
 gem "rdoc", "< 6.4", require: false
 gem "pg", "~> 1.7"
-gem "puma", "~> 6.0"
+gem "puma", "~> 8.2"
 # Vercel's Ruby builder needs it and adds it if absent, which fails against a
 # frozen lockfile.
 gem "webrick"
