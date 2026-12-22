@@ -9,17 +9,6 @@
       />
       <PlatformBadge :platform="clip.platform" class="thumbnail-badge" />
       <button
-        class="queue-btn"
-        :class="{ queued: clip.queued }"
-        @click.prevent.stop="clipStore.toggleQueued(clip.id)"
-        :aria-label="clip.queued ? 'Remove from Watch Later' : 'Add to Watch Later'"
-        title="Watch Later"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/>
-        </svg>
-      </button>
-      <button
         class="like-btn"
         :class="{ liked: clipStore.isLiked(clip.id) }"
         @click.prevent.stop="clipStore.toggleLike(clip.id)"
@@ -115,26 +104,6 @@ function formatDate(iso: string) {
 .thumbnail { position: relative; }
 .thumbnail img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
 .thumbnail-badge { position: absolute; bottom: 8px; left: 8px; }
-
-.queue-btn {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(0, 0, 0, 0.55);
-  color: #888;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: color 0.15s, background 0.15s;
-  backdrop-filter: blur(4px);
-}
-.queue-btn:hover { color: #f5a623; background: rgba(0, 0, 0, 0.75); }
-.queue-btn.queued { color: #f5a623; }
 
 .like-btn {
   position: absolute;
