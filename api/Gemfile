@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 ruby "~> 3.3.0"
 
-gem "rails", "~> 7.1"
+gem "rails", "~> 8.1"
 # rdoc 6.4+ depends on psych, which Bundler compiles against libyaml headers
 # that Vercel's build image does not have. Without it in the lockfile, the psych
 # that ships with Ruby is used. rdoc itself is only pulled in by irb.
