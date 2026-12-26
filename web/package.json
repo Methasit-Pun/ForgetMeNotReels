@@ -12,25 +12,25 @@
     "coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.1",
-    "3d-force-graph": "^1.80.3",
-    "axios": "^1.15.2",
+    "@supabase/supabase-js": "^2.121.0",
+    "3d-force-graph": "^1.81.7",
+    "axios": "^1.23.0",
     "pinia": "^3.0.4",
     "three-spritetext": "^1.10.0",
     "tslib": "^2.9.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.2"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "^4.1.12",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "jsdom": "^29.1.1",
     "typescript": "~6.0.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^4.1.12",
-    "vue-tsc": "^3.4.2"
+    "vue-tsc": "^3.4.4"
   }
 }
